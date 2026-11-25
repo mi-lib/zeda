@@ -46,11 +46,15 @@ __BEGIN_DECLS
 
 #define zNameFind(array,n,name,ptr) do{\
   int __z_name_find_id;\
+  int __z_name_find_n;\
+  const char *__z_name_find_name;\
+  __z_name_find_n = (n);\
+  __z_name_find_name = (name);\
   (ptr) = NULL;\
-  if( (name) != NULL && strcmp( (name), ZNONAME ) && (array) != NULL )\
-    for( __z_name_find_id=0; __z_name_find_id<(n); __z_name_find_id++ )\
+  if( __z_name_find_name != NULL && strcmp( __z_name_find_name, ZNONAME ) && (array) != NULL )\
+    for( __z_name_find_id=0; __z_name_find_id<__z_name_find_n; __z_name_find_id++ )\
       if( zNamePtr( &(array)[__z_name_find_id] ) &&\
-          !strcmp( (name), zName( (&(array)[__z_name_find_id]) ) ) ){\
+          !strcmp( __z_name_find_name, zName( (&(array)[__z_name_find_id]) ) ) ){\
         (ptr) = &(array)[__z_name_find_id];\
         break;\
       }\

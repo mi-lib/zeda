@@ -342,17 +342,19 @@ typedef struct _##list_t{ \
 /*! \def zListItem(list,i,cp)
     \brief refer the \a i th cell of a list \a list, and let \a cp point the cell. */
 #define zListItem(list,i,cp) do{ \
+  int __z_list_item_id; \
   int __z_list_item_tmp; \
+  __z_list_item_id = (i); \
   *(cp) = NULL; \
-  if( (i) >= 0 && (i) < zListSize(list) ){ \
-    if( (i) <= zListSize(list) - (i) ){ \
+  if( __z_list_item_id >= 0 && __z_list_item_id < zListSize(list) ){ \
+    if( __z_list_item_id <= zListSize(list) - __z_list_item_id ){ \
       __z_list_item_tmp = 0; \
       zListForEach( list, *(cp) ) \
-        if( __z_list_item_tmp++ == (i) ) break; \
+        if( __z_list_item_tmp++ == __z_list_item_id ) break; \
     } else{ \
       __z_list_item_tmp = zListSize( list ); \
       zListForEachRew( list, *(cp) ) \
-        if( --__z_list_item_tmp == (i) ) break; \
+        if( --__z_list_item_tmp == __z_list_item_id ) break; \
     } \
   } \
 } while(0)

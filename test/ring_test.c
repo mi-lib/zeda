@@ -38,5 +38,10 @@ int main(void)
   zAssert( zRingDecHead, result );
 
   zRingFree( &ira );
+
+  i = N;
+  zRingAlloc( &ira, int, i++ );
+  zAssert( zRingAlloc (single evaluation of size), zRingSize(&ira) == N && i == N+1 );
+  zRingFree( &ira );
   return 0;
 }

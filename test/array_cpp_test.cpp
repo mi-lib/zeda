@@ -63,6 +63,26 @@ void assert_array_add(void)
   zAssert( C++::zArray.add (over-capacity case), array.size == 6 && array.capacity == 6 );
 }
 
+void assert_array_expand(void)
+{
+  int_array_t array;
+  bool result = true;
+
+  for( int i=0; i<=ZEDA_ARRAY_CHUNK_MIN; i++ ){
+    if( !array.expand( array.size + 1 ) ){
+      result = false;
+      break;
+    }
+    *array.head() = i;
+  }
+  zAssert( C++::zArray.expand, result && array.size == ZEDA_ARRAY_CHUNK_MIN+1 && array.capacity == ZEDA_ARRAY_CHUNK_MIN*2 );
+  for( int i=0; i<=ZEDA_ARRAY_CHUNK_MIN; i++ )
+    if( *array[i] != i ) result = false;
+  zAssert( C++::zArray.expand (retaining contents), result );
+  zAssert( C++::zArray.expand (shrinking case), array.expand( 5 ) && array.size == 5 && array.capacity == ZEDA_ARRAY_CHUNK_MIN*2 );
+  zAssert( C++::zArray.expand (negative case), !array.expand( -1 ) && array.size == 5 && array.capacity == ZEDA_ARRAY_CHUNK_MIN*2 );
+}
+
 void assert_array_append(void)
 {
   int_array_t array1, array2;
@@ -290,6 +310,7 @@ int main(void)
   assert_array_pos_is_valid();
   assert_array_move();
   assert_array_add();
+  assert_array_expand();
   assert_array_append();
   assert_array_delete();
   assert_array_insert();

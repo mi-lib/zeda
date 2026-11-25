@@ -2,6 +2,9 @@
 
 ZEDA_DEF_ARRAY_CLASS( int_array_t, int );
 
+typedef struct{ char dummy[0x100000]; } large_t;
+ZEDA_DEF_ARRAY_CLASS( large_array_t, large_t );
+
 void assert_array_elemsize(void)
 {
   int_array_t array;
@@ -20,7 +23,8 @@ void assert_array_resize(void)
 {
   int_array_t array;
   const int size = 5;
-  bool result1, result2, result3, result4;
+  int n;
+  bool result1, result2, result3, result4, result5, result6;
 
   zArrayAlloc( &array, int, size );
   zArrayResize( &array, -1 );
@@ -31,11 +35,19 @@ void assert_array_resize(void)
   result3 = zArraySize(&array) == size;
   zArrayResize( &array, size*2 );
   result4 = zArraySize(&array) == size;
+  n = 2;
+  zArrayResize( &array, n++ );
+  result5 = zArraySize(&array) == 2 && n == 3;
+  n = size*2;
+  zArrayResize( &array, n++ );
+  result6 = zArraySize(&array) == 2 && n == size*2+1;
   zArrayFree( &array );
   zAssert( zArrayResize (negative case), result1 );
   zAssert( zArrayResize (zero case), result2 );
   zAssert( zArrayResize (up-to-capacity case), result3 );
   zAssert( zArrayResize (exceeded case), result4 );
+  zAssert( zArrayResize (single evaluation of size), result5 );
+  zAssert( zArrayResize (single evaluation of size in exceeded case), result6 );
 }
 
 void assert_array_pos_is_valid(void)
@@ -92,6 +104,56 @@ void assert_array_add(void)
   zArrayFree( &array );
   zAssert( zArrayAdd (up-to-capacity case), result1 );
   zAssert( zArrayAdd (over-capacity case), result2 );
+}
+
+void assert_array_expand(void)
+{
+  int_array_t array;
+  large_array_t large_array;
+  int i, n, *buf;
+  bool result1, result2, result3, result4, result5, result6, result7, result8, result9, result10;
+
+  zArrayInit( &array );
+  zArrayExpand( &array, int, 1 );
+  result1 = zArraySize(&array) == 1 && zArrayCapacity(&array) == ZEDA_ARRAY_CHUNK_MIN;
+  *zArrayHead(&array) = 0;
+  for( i=1; i<ZEDA_ARRAY_CHUNK_MIN; i++ ){
+    zArrayExpand( &array, int, zArraySize(&array)+1 );
+    *zArrayHead(&array) = i;
+  }
+  result2 = zArraySize(&array) == ZEDA_ARRAY_CHUNK_MIN && zArrayCapacity(&array) == ZEDA_ARRAY_CHUNK_MIN;
+  zArrayExpand( &array, int, ZEDA_ARRAY_CHUNK_MIN+1 );
+  *zArrayHead(&array) = ZEDA_ARRAY_CHUNK_MIN;
+  result3 = zArraySize(&array) == ZEDA_ARRAY_CHUNK_MIN+1 && zArrayCapacity(&array) == ZEDA_ARRAY_CHUNK_MIN*2;
+  zArrayExpand( &array, int, ZEDA_ARRAY_CHUNK_MIN*6 );
+  result4 = zArraySize(&array) == ZEDA_ARRAY_CHUNK_MIN*6 && zArrayCapacity(&array) == ZEDA_ARRAY_CHUNK_MIN*8;
+  for( result5=true, i=0; i<=ZEDA_ARRAY_CHUNK_MIN; i++ )
+    if( *zArrayElemNC(&array,i) != i ) result5 = false;
+  zArrayExpand( &array, int, 3 );
+  result6 = zArraySize(&array) == 3 && zArrayCapacity(&array) == ZEDA_ARRAY_CHUNK_MIN*8;
+  buf = zArrayBuf(&array);
+  zArrayExpand( &array, int, -1 );
+  result7 = zArraySize(&array) == 3 && zArrayCapacity(&array) == ZEDA_ARRAY_CHUNK_MIN*8 && zArrayBuf(&array) == buf;
+  n = 5;
+  zArrayExpand( &array, int, n++ );
+  result9 = zArraySize(&array) == 5 && n == 6;
+  n = ZEDA_ARRAY_CHUNK_MIN*8+1;
+  zArrayExpand( &array, int, n++ );
+  result10 = zArraySize(&array) == ZEDA_ARRAY_CHUNK_MIN*8+1 && zArrayCapacity(&array) == ZEDA_ARRAY_CHUNK_MIN*16 && n == ZEDA_ARRAY_CHUNK_MIN*8+2;
+  zArrayFree( &array );
+  zArrayInit( &large_array );
+  zArrayExpand( &large_array, large_t, INT_MAX );
+  result8 = zArraySize(&large_array) == 0 && zArrayCapacity(&large_array) == 0 && zArrayBuf(&large_array) == NULL;
+  zAssert( zArrayExpand (empty case), result1 );
+  zAssert( zArrayExpand (up-to-capacity case), result2 );
+  zAssert( zArrayExpand (doubling case), result3 );
+  zAssert( zArrayExpand (multiple doubling case), result4 );
+  zAssert( zArrayExpand (retaining contents), result5 );
+  zAssert( zArrayExpand (shrinking case), result6 );
+  zAssert( zArrayExpand (negative case), result7 );
+  zAssert( zArrayExpand (allocation failure case), result8 );
+  zAssert( zArrayExpand (single evaluation of size), result9 );
+  zAssert( zArrayExpand (single evaluation of size in reallocation case), result10 );
 }
 
 void assert_array_append(void)
@@ -427,6 +489,49 @@ void assert_array2_pos_is_valid(void)
   zAssert( zArray2PosIsValid (exceeded case), result4 );
 }
 
+void assert_array_single_evaluation(void)
+{
+  int_array_t array;
+  int_array2_t array2;
+  int n, m, val = 100;
+  bool result1, result2, result3, result4, result5, result6, result7, result8;
+
+  n = 5;
+  zArrayAlloc( &array, int, n++ );
+  result1 = zArraySize(&array) == 5 && zArrayCapacity(&array) == 5 && n == 6;
+  n = 8;
+  zArrayRealloc( &array, int, n++ );
+  result2 = zArrayCapacity(&array) == 8 && n == 9;
+  n = 1;
+  zArrayInsert( &array, int, n++, &val );
+  result3 = zArraySize(&array) == 6 && *zArrayElemNC(&array,1) == val && n == 2;
+  n = 1;
+  zArrayDelete( &array, int, n++ );
+  result4 = zArraySize(&array) == 5 && n == 2;
+  zArrayFree( &array );
+  n = 3; m = 4;
+  zArray2Alloc( &array2, int, n++, m++ );
+  result5 = zArray2RowSize(&array2) == 3 && zArray2ColSize(&array2) == 4 && n == 4 && m == 5;
+  n = 2;
+  zArray2RowResize( &array2, n++ );
+  result6 = zArray2RowSize(&array2) == 2 && n == 3;
+  n = 2;
+  zArray2ColResize( &array2, n++ );
+  result7 = zArray2ColSize(&array2) == 2 && n == 3;
+  n = 1; m = 1;
+  zArray2Resize( &array2, n++, m++ );
+  result8 = zArray2RowSize(&array2) == 1 && zArray2ColSize(&array2) == 1 && n == 2 && m == 2;
+  zArray2Free( &array2 );
+  zAssert( zArrayAlloc (single evaluation of capacity), result1 );
+  zAssert( zArrayRealloc (single evaluation of capacity), result2 );
+  zAssert( zArrayInsert (single evaluation of position), result3 );
+  zAssert( zArrayDelete (single evaluation of position), result4 );
+  zAssert( zArray2Alloc (single evaluation of sizes), result5 );
+  zAssert( zArray2RowResize (single evaluation of size), result6 );
+  zAssert( zArray2ColResize (single evaluation of size), result7 );
+  zAssert( zArray2Resize (single evaluation of sizes), result8 );
+}
+
 int main(void)
 {
   zRandInit();
@@ -435,6 +540,7 @@ int main(void)
   assert_array_pos_is_valid();
   assert_array_move();
   assert_array_add();
+  assert_array_expand();
   assert_array_append();
   assert_array_delete();
   assert_array_insert();
@@ -446,5 +552,6 @@ int main(void)
   assert_array2_elemsize();
   assert_array2_resize();
   assert_array2_pos_is_valid();
+  assert_array_single_evaluation();
   return EXIT_SUCCESS;
 }

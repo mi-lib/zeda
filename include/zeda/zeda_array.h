@@ -54,7 +54,7 @@ struct array_t{ \
   ~array_t(){ if( capacity != 0 ) zArrayFree( this ); } \
   int elemSize(){ return zArrayElemSize( this ); } \
   void resetSize(){ zArrayResetSize( this ); } \
-  bool resize(int size){ zArrayResize( this, size ); return zArraySize(this) == size; } \
+  bool resize(int _size){ zArrayResize( this, _size ); return zArraySize(this) == _size; } \
   bool posIsValid(int pos){ return zArrayPosIsValid( this, pos ); } \
   cell_t *get(int i){ return zArrayElem( this, i ); } \
   cell_t *set(int i, const cell_t *data){ return (cell_t *)zArraySetElem( this, i, data ); } \
@@ -86,6 +86,7 @@ struct array_t{ \
     zArrayInsert( this, cell_t, pos, data ); \
     return this->size == prev_size + 1 ? zArrayElemNC(this,pos) : NULL; \
   } \
+  bool expand(int _size){ zArrayExpand( this, cell_t, _size ); return zArraySize(this) == _size; } \
   void _delete(int pos){ \
     zArrayDelete( this, cell_t, pos ); \
   } \
@@ -120,10 +121,12 @@ typedef struct{ \
 
 /*! \brief resize an array. */
 #define zArrayResize(array,size) do{ \
-  if( (size) >= 0 && (size) <= zArrayCapacity(array) ){ \
-    zArraySetSize( array, size ); \
+  int __zarray_resize_size; \
+  __zarray_resize_size = (size); \
+  if( __zarray_resize_size >= 0 && __zarray_resize_size <= zArrayCapacity(array) ){ \
+    zArraySetSize( array, __zarray_resize_size ); \
   } else{ \
-    ZRUNERROR( ZEDA_ERR_ARRAY_UNABLETORESIZE, (size), zArrayCapacity(array) ); \
+    ZRUNERROR( ZEDA_ERR_ARRAY_UNABLETORESIZE, __zarray_resize_size, zArrayCapacity(array) ); \
   } \
 } while(0)
 
@@ -157,14 +160,15 @@ typedef struct{ \
  * \param capacity the maximum number of cells.
  */
 #define zArrayAlloc(array,type,capacity) do{ \
-  if( (capacity) <= 0 ) \
+  int __zarray_alloc_capacity; \
+  if( ( __zarray_alloc_capacity = (capacity) ) <= 0 ) \
     zArrayInit( array ); \
   else{ \
-    if( !( zArraySetBuf( array, zAlloc( type, capacity ) ) ) ){ \
+    if( !( zArraySetBuf( array, zAlloc( type, __zarray_alloc_capacity ) ) ) ){ \
       ZALLOCERROR(); \
       zArraySetSize( array, ( zArrayCapacity(array) = 0 ) ); \
     } else \
-      zArraySetSize( array, ( zArrayCapacity(array) = (capacity) ) ); \
+      zArraySetSize( array, ( zArrayCapacity(array) = __zarray_alloc_capacity ) ); \
   } \
 } while(0)
 
@@ -221,14 +225,63 @@ typedef struct{ \
  * capacity of \a array, nothing happens. The size of \a array is remained even after the reallocation.
  */
 #define zArrayRealloc(array,type,capacity) do{ \
-  if( (capacity) != zArrayCapacity(array) ){ \
-    type *__zarray_ap; \
-    __zarray_ap = zRealloc( zArrayBuf(array), type, capacity ); \
-    if( __zarray_ap == NULL ) \
+  int __zarray_realloc_capacity; \
+  type *__zarray_realloc_ap; \
+  if( ( __zarray_realloc_capacity = (capacity) ) != zArrayCapacity(array) ){ \
+    __zarray_realloc_ap = zRealloc( zArrayBuf(array), type, __zarray_realloc_capacity ); \
+    if( __zarray_realloc_ap == NULL ) \
       ZALLOCERROR(); \
     else{ \
-      zArraySetBuf( array, __zarray_ap ); \
-      zArrayCapacity(array) = (capacity); \
+      zArraySetBuf( array, __zarray_realloc_ap ); \
+      zArrayCapacity(array) = __zarray_realloc_capacity; \
+    } \
+  } \
+} while(0)
+
+/*! \brief the minimum capacity of an array allocated by zArrayExpand(). */
+#define ZEDA_ARRAY_CHUNK_MIN 16
+
+/*! \brief expand an array.
+ *
+ * zArrayExpand() sets the size of an array \a array to \a size.
+ * \a type is the data type of the cells.
+ * If \a size is not larger than the capacity of \a array, only the size is changed.
+ * Otherwise, the buffer is reallocated with a capacity that is geometrically enlarged,
+ * namely, the current capacity (or ZEDA_ARRAY_CHUNK_MIN if it is zero) is doubled until it gets not
+ * smaller than \a size. Hence, a sequence of expansions by one cell is done with
+ * an amortized constant cost.
+ * The cells added newly are not initialized.
+ *
+ * Whether it succeeds can be checked by zArraySize(array) == size. On failure, the
+ * size, the capacity and the buffer of \a array are unchanged.
+ * \note
+ * After the expansion, the capacity of \a array may be larger than its size.
+ * zArrayResetSize() should not be applied to such an array, since it sets the size
+ * to the capacity, which includes cells not initialized.
+ */
+#define zArrayExpand(array,type,size) do{ \
+  int __zarray_expand_size; \
+  int __zarray_expand_capacity; \
+  type *__zarray_expand_ap; \
+  if( ( __zarray_expand_size = (size) ) < 0 ){ \
+    ZRUNERROR( ZEDA_ERR_ARRAY_UNABLETORESIZE, __zarray_expand_size, zArrayCapacity(array) ); \
+  } else \
+  if( __zarray_expand_size <= zArrayCapacity(array) ){ \
+    zArraySetSize( array, __zarray_expand_size ); \
+  } else{ \
+    for( __zarray_expand_capacity = zArrayCapacity(array) > 0 ? zArrayCapacity(array) : ZEDA_ARRAY_CHUNK_MIN; \
+         __zarray_expand_capacity < __zarray_expand_size; __zarray_expand_capacity *= 2 ) \
+      if( __zarray_expand_capacity > INT_MAX / 2 ){ \
+        __zarray_expand_capacity = __zarray_expand_size; \
+        break; \
+      } \
+    if( (size_t)__zarray_expand_capacity > ( (size_t)-1 ) / sizeof(type) || \
+        !( __zarray_expand_ap = zRealloc( zArrayBuf(array), type, __zarray_expand_capacity ) ) ){ \
+      ZALLOCERROR(); \
+    } else{ \
+      zArraySetBuf( array, __zarray_expand_ap ); \
+      zArrayCapacity(array) = __zarray_expand_capacity; \
+      zArraySetSize( array, __zarray_expand_size ); \
     } \
   } \
 } while(0)
@@ -255,15 +308,17 @@ typedef struct{ \
  * \a type is the data type of the cell.
  */
 #define zArrayInsert(array,type,pos,dat) do{ \
-  if( (pos) > zArraySize(array) || (pos) < 0 ){ \
-    ZRUNWARN( "invalid position %d/%d in array specified", pos, zArraySize(array) ); \
+  int __zarray_insert_pos; \
+  __zarray_insert_pos = (pos); \
+  if( __zarray_insert_pos > zArraySize(array) || __zarray_insert_pos < 0 ){ \
+    ZRUNWARN( "invalid position %d/%d in array specified", __zarray_insert_pos, zArraySize(array) ); \
   } else{ \
     if( zArraySize(array) == zArrayCapacity(array) ) \
       zArrayRealloc( array, type, zArrayCapacity(array) + 1 ); \
     if( zArraySize(array) < zArrayCapacity(array) ){ \
-      if( (pos) < zArraySize(array) ) \
-        memmove( (void *)zArrayElemNC(array,(pos)+1), (void *)zArrayElemNC(array,pos), sizeof(type)*(zArraySize(array)-(pos)) ); \
-      zArraySetElemNC( array, pos, dat ); \
+      if( __zarray_insert_pos < zArraySize(array) ) \
+        memmove( (void *)zArrayElemNC(array,__zarray_insert_pos+1), (void *)zArrayElemNC(array,__zarray_insert_pos), sizeof(type)*(zArraySize(array)-__zarray_insert_pos) ); \
+      zArraySetElemNC( array, __zarray_insert_pos, dat ); \
       zArraySize(array)++; \
     } \
   } \
@@ -276,12 +331,14 @@ typedef struct{ \
  * \a type is the data type of the cell.
  */
 #define zArrayDelete(array,type,pos) do{ \
-  if( zArrayPosIsValid(array,pos) ){ \
-    if( (pos) < zArraySize(array)-1 ) \
-      memmove( (void *)zArrayElemNC(array,pos), (void *)zArrayElemNC(array,(pos)+1), sizeof(type)*(zArraySize(array)-(pos)-1) ); \
+  int __zarray_delete_pos; \
+  __zarray_delete_pos = (pos); \
+  if( zArrayPosIsValid( array, __zarray_delete_pos ) ){ \
+    if( __zarray_delete_pos < zArraySize(array)-1 ) \
+      memmove( (void *)zArrayElemNC(array,__zarray_delete_pos), (void *)zArrayElemNC(array,__zarray_delete_pos+1), sizeof(type)*(zArraySize(array)-__zarray_delete_pos-1) ); \
     zArraySize(array)--; \
   } else{ \
-    ZRUNWARN( "invalid position %d/%d in array specified", pos, zArraySize(array)-1 );\
+    ZRUNWARN( "invalid position %d/%d in array specified", __zarray_delete_pos, zArraySize(array)-1 );\
   }\
 } while(0)
 
@@ -443,8 +500,8 @@ struct array_t{ \
   void resetRowSize(){ zArray2ResetRowSize( this ); } \
   void resetColSize(){ zArray2ResetColSize( this ); } \
   void resetSize(){ zArray2ResetSize( this ); } \
-  bool rowResize(int size){ zArray2RowResize( this, size ); return zArray2RowSize(this) == size; } \
-  bool colResize(int size){ zArray2ColResize( this, size ); return zArray2ColSize(this) == size; } \
+  bool rowResize(int _size){ zArray2RowResize( this, _size ); return zArray2RowSize(this) == _size; } \
+  bool colResize(int _size){ zArray2ColResize( this, _size ); return zArray2ColSize(this) == _size; } \
   bool resize(int _rowsize, int _colsize){ zArray2Resize( this, _rowsize, _colsize ); return zArray2RowSize(this) == _rowsize && zArray2ColSize(this) == _colsize; } \
   bool posIsValid(int row, int col){ return zArray2PosIsValid( this, row, col ); } \
   cell_t *getNC(int i, int j){ return zArray2ElemNC( this, i, j ); } \
@@ -485,30 +542,37 @@ typedef struct{ \
 
 /*! \brief resize row of a two-dimensional array. */
 #define zArray2RowResize(array,size) do{ \
-  if( (size) >= 0 && (size) <= zArray2RowCapacity(array) ){ \
-    zArray2SetRowSize( array, size ); \
+  int __zarray2_rowresize_size; \
+  __zarray2_rowresize_size = (size); \
+  if( __zarray2_rowresize_size >= 0 && __zarray2_rowresize_size <= zArray2RowCapacity(array) ){ \
+    zArray2SetRowSize( array, __zarray2_rowresize_size ); \
   } else{ \
-    ZRUNERROR( ZEDA_ERR_ARRAY2_UNABLETORESIZE, (size), zArray2ColSize(array), zArray2RowCapacity(array), zArray2ColCapacity(array) ); \
+    ZRUNERROR( ZEDA_ERR_ARRAY2_UNABLETORESIZE, __zarray2_rowresize_size, zArray2ColSize(array), zArray2RowCapacity(array), zArray2ColCapacity(array) ); \
   } \
 } while(0)
 
 /*! \brief resize column of a two-dimensional array. */
 #define zArray2ColResize(array,size) do{ \
-  if( (size) >= 0 && (size) <= zArray2ColCapacity(array) ){ \
-    zArray2SetColSize( array, size ); \
+  int __zarray2_colresize_size; \
+  __zarray2_colresize_size = (size); \
+  if( __zarray2_colresize_size >= 0 && __zarray2_colresize_size <= zArray2ColCapacity(array) ){ \
+    zArray2SetColSize( array, __zarray2_colresize_size ); \
   } else{ \
-    ZRUNERROR( ZEDA_ERR_ARRAY2_UNABLETORESIZE, zArray2RowSize(array), (size), zArray2RowCapacity(array), zArray2ColCapacity(array) ); \
+    ZRUNERROR( ZEDA_ERR_ARRAY2_UNABLETORESIZE, zArray2RowSize(array), __zarray2_colresize_size, zArray2RowCapacity(array), zArray2ColCapacity(array) ); \
   } \
 } while(0)
 
 /*! \brief resize a two-dimensional array. */
 #define zArray2Resize(array,rowsize,colsize) do{ \
-  if( (rowsize) >= 0 && (rowsize) <= zArray2RowCapacity(array) && \
-      (colsize) >= 0 && (colsize) <= zArray2ColCapacity(array) ){ \
-    zArray2SetRowSize( array, rowsize ); \
-    zArray2SetColSize( array, colsize ); \
+  int __zarray2_resize_rowsize, __zarray2_resize_colsize; \
+  __zarray2_resize_rowsize = (rowsize); \
+  __zarray2_resize_colsize = (colsize); \
+  if( __zarray2_resize_rowsize >= 0 && __zarray2_resize_rowsize <= zArray2RowCapacity(array) && \
+      __zarray2_resize_colsize >= 0 && __zarray2_resize_colsize <= zArray2ColCapacity(array) ){ \
+    zArray2SetRowSize( array, __zarray2_resize_rowsize ); \
+    zArray2SetColSize( array, __zarray2_resize_colsize ); \
   } else{ \
-    ZRUNERROR( ZEDA_ERR_ARRAY2_UNABLETORESIZE, (rowsize), (colsize), zArray2RowCapacity(array), zArray2ColCapacity(array) ); \
+    ZRUNERROR( ZEDA_ERR_ARRAY2_UNABLETORESIZE, __zarray2_resize_rowsize, __zarray2_resize_colsize, zArray2RowCapacity(array), zArray2ColCapacity(array) ); \
   } \
 } while(0)
 
@@ -538,12 +602,15 @@ typedef struct{ \
  * \param n the number of cells.
  */
 #define zArray2Alloc(array,type,rowsize,colsize) do{ \
+  int __zarray2_alloc_rowsize, __zarray2_alloc_colsize; \
+  __zarray2_alloc_rowsize = (rowsize); \
+  __zarray2_alloc_colsize = (colsize); \
   zArray2Init( array ); \
-  if( (rowsize) > 0 && (colsize) > 0 && !( zArray2SetBuf( array, zAlloc( type, (rowsize) * (colsize) ) ) ) ){ \
+  if( __zarray2_alloc_rowsize > 0 && __zarray2_alloc_colsize > 0 && !( zArray2SetBuf( array, zAlloc( type, __zarray2_alloc_rowsize * __zarray2_alloc_colsize ) ) ) ){ \
     ZALLOCERROR(); \
   } else{ \
-    zArray2SetRowSize( array, ( zArray2RowCapacity(array) = (rowsize) ) ); \
-    zArray2SetColSize( array, ( zArray2ColCapacity(array) = (colsize) ) ); \
+    zArray2SetRowSize( array, ( zArray2RowCapacity(array) = __zarray2_alloc_rowsize ) ); \
+    zArray2SetColSize( array, ( zArray2ColCapacity(array) = __zarray2_alloc_colsize ) ); \
   } \
 } while(0)
 

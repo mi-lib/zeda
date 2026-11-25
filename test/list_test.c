@@ -32,8 +32,11 @@ void assert_list_item(void)
     zListItem( &list, i, &cp );
     if( cp->data != i ) result = false;
   }
-  zListDestroy( zIntListCell, &list );
   zAssert( zListItem, result );
+  i = SIZE - 2;
+  zListItem( &list, i++, &cp );
+  zAssert( zListItem (single evaluation of index), cp && cp->data == SIZE-2 && i == SIZE-1 );
+  zListDestroy( zIntListCell, &list );
 }
 
 typedef struct{

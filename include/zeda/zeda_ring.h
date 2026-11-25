@@ -87,11 +87,13 @@ ZDEF_STRUCT( , ring_t ){ \
  * \param s the size of the array.
  */
 #define zRingAlloc(y,type,size) do{\
+  int __zring_alloc_size;\
+  __zring_alloc_size = (size);\
   zRingInit( y );\
-  if( !( zRingBuf(y) = zAlloc(type,size) ) )\
+  if( !( zRingBuf(y) = zAlloc( type, __zring_alloc_size ) ) )\
     ZALLOCERROR();\
   else\
-    zRingSize(y) = (size);\
+    zRingSize(y) = __zring_alloc_size;\
 } while(0)
 
 #define zRingFree(y) do{\
