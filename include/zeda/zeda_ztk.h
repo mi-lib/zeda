@@ -198,10 +198,18 @@ __ZEDA_EXPORT bool ZTKParseFP(ZTK *ztk, FILE *fp);
 /*! \brief scan a file and parse it into a tag-and-key list of a ZTK format processor. */
 __ZEDA_EXPORT bool ZTKParse(ZTK *ztk, const char *path);
 
-/*! \brief count the number of tagged fields with a specified tag in a tag-and-key list of a ZTK format processor. */
+/*! \brief count the number of tagged fields with a specified tag in a tag-and-key list of a ZTK format processor.
+ * \note
+ * Tagged fields that have no key field with values are not counted, since they are skipped by
+ * ZTKTagNext(). A warning message is printed in such a case.
+ */
 __ZEDA_EXPORT int ZTKCountTag(ZTK *ztk, const char *tag);
 
-/*! \brief count the number of key fields with a specified key of the current tagged field in a tag-and-key list of a ZTK format processor. */
+/*! \brief count the number of key fields with a specified key of the current tagged field in a tag-and-key list of a ZTK format processor.
+ * \note
+ * Key fields that have no value are not counted, since they are skipped by ZTKKeyNext().
+ * A warning message is printed in such a case.
+ */
 __ZEDA_EXPORT int ZTKCountKey(ZTK *ztk, const char *key);
 
 /*! \brief return a pointer to the current value string of the current key field of the current tagged field in a tag-and-key list of a ZTK format processor. */
@@ -315,8 +323,14 @@ __ZEDA_EXPORT bool ZTKPrpSetNum(ZTKPrp *prp, size_t prpnum, const char *str, int
 __ZEDA_EXPORT void *ZTKEvalKey(void *obj, void *arg, ZTK *ztk, const ZTKPrp prp[], size_t prpnum);
 #define _ZTKEvalKey(obj,arg,ztk,prp) ZTKEvalKey( obj, arg, ztk, prp, _ZTKPrpNum(prp) )
 
-/* print out a key field of a ZTK format processor based on a ZTK property. */
-__ZEDA_EXPORT void ZTKPrpKeyFPrint(FILE *fp, const void *obj, const ZTKPrp prp[], size_t prpnum);
+/* print out a key field of a ZTK format processor based on a ZTK property.
+ * A key is not printed out if the print-out function of the corresponding property returns false.
+ * The print-out function is called twice for each key, firstly to check if it prints out the key.
+ * Hence, it should have no side effect other than printing out to the given stream.
+ * It returns false if it fails to check if each key is printed out. In that case, all keys are
+ * printed out (the keys not to be printed out have no values, which are skipped when parsed).
+ */
+__ZEDA_EXPORT bool ZTKPrpKeyFPrint(FILE *fp, const void *obj, const ZTKPrp prp[], size_t prpnum);
 #define _ZTKPrpKeyFPrint(fp,obj,prp) ZTKPrpKeyFPrint( fp, obj, prp, _ZTKPrpNum(prp) )
 
 /* evaluate a tag field of a ZTK format processor based on a ZTK property. */

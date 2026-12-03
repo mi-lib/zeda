@@ -187,6 +187,22 @@ __ZEDA_EXPORT bool zFileIsIdent(FILE *fp1, FILE *fp2);
 __ZEDA_EXPORT long zFileCompare(const char *filename1, const char *filename2);
 #endif /* __KERNEL__ */
 
+/*! \brief open a null stream.
+ *
+ * zFileOpenNull() opens a stream to which written data are discarded. It is useful, for example, to
+ * check if a function outputs something without printing it out actually.
+ * The stream has to be closed by fclose().
+ * \note
+ * Written data could occupy a storage in some environments. If a large amount of data are written,
+ * rewind the stream occasionally by rewind().
+ * \return
+ * zFileOpenNull() returns a pointer to the opened stream. If it fails to open the stream, the null
+ * pointer is returned.
+ */
+#ifndef __KERNEL__
+__ZEDA_EXPORT FILE *zFileOpenNull(void);
+#endif /* __KERNEL__ */
+
 /*! \} */
 
 /* ********************************************************** */

@@ -149,6 +149,21 @@ long zFileCompare(const char *filename1, const char *filename2)
 }
 #endif /* __KERNEL__ */
 
+#ifndef __KERNEL__
+/* open a null stream. */
+FILE *zFileOpenNull(void)
+{
+  FILE *fp;
+
+  /* the null device is tried first. If it is unavailable,
+   * a temporary file, which is removed when closed, is used instead. */
+  if( ( fp = fopen( ZEDA_NULL_DEVICE, "w" ) ) ) return fp;
+  if( !( fp = tmpfile() ) )
+    ZRUNERROR( ZEDA_ERR_CANNOTOPENNULLSTREAM );
+  return fp;
+}
+#endif /* __KERNEL__ */
+
 /* ********************************************************** */
 /* error and warning messages
  * ********************************************************** */

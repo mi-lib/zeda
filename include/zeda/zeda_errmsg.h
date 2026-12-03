@@ -41,6 +41,8 @@
 #define ZEDA_WARN_ZTK_NOT_TAGGED           "not in a tagged field, skipped."
 #define ZEDA_WARN_ZTK_DUPDEF               "duplicate entry of tag=%s, skipped."
 #define ZEDA_WARN_ZTK_UNKNOWN_VAL          "unknown value %s in the field of tag=%s key=%s"
+#define ZEDA_WARN_ZTK_EMPTY_TAG            "empty tag [%s], skipped."
+#define ZEDA_WARN_ZTK_EMPTY_KEY            "empty key %s in tag [%s], skipped."
 
 #define ZEDA_WARN_UNKNOWNOPT               "unknown option: %s"
 
@@ -51,6 +53,7 @@
 #define ZEDA_ERR_CANNOTGETFILESTAT         "cannot get file status"
 #define ZEDA_ERR_CANNOTGETFILEHANDLE       "cannot get file handle"
 #define ZEDA_ERR_CANNOTGETFILEINFO         "cannot get file information by handle"
+#define ZEDA_ERR_CANNOTOPENNULLSTREAM      "cannot open a null stream"
 
 #define ZEDA_ERR_NOT_ZBD                   "not a ZBD file."
 #define ZEDA_ERR_ENDIAN_CHK_NOT_FOUND      "endian checker not found."

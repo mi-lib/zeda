@@ -279,6 +279,24 @@ void assert_i2a_ordinal(void)
   zAssert( zI2AOrdinal, result );
 }
 
+void assert_file_open_null(void)
+{
+  FILE *fp;
+  int i;
+  bool result = true;
+
+  if( !( fp = zFileOpenNull() ) ){
+    zAssert( zFileOpenNull, false );
+    return;
+  }
+  for( i=0; i<1000; i++ ){
+    rewind( fp );
+    if( fprintf( fp, "test string %d\n", i ) <= 0 ) result = false;
+  }
+  if( fclose( fp ) != 0 ) result = false;
+  zAssert( zFileOpenNull, result );
+}
+
 int main(void)
 {
   zRandInit();
@@ -289,6 +307,7 @@ int main(void)
   assert_filesize();
   assert_file_ident();
   assert_filecompare();
+  assert_file_open_null();
   zAssert( zA2X, zA2X( "1g2h3i" ) == 0x102030 && zA2X( "1a2b3c" ) == 0x1a2b3c );
   assert_i2a();
   assert_f2a();

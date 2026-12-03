@@ -316,6 +316,28 @@ bool ZTKParse(ZTK *ztk, const char *path)
   return _ZTKParse( ztk, path );
 }
 
+/* check if a key field of ZTK format has no value. */
+static bool _ZTKKeyFieldIsEmpty(ZTKKeyField *kf)
+{
+  zStrListCell *cp;
+
+  /* null values are skipped as well as ZTKValNext() does. */
+  zListForEach( &kf->vallist, cp )
+    if( cp->data ) return false;
+  return true;
+}
+
+/* check if a tagged field of ZTK format has no key field with values. */
+static bool _ZTKTagFieldIsEmpty(ZTKTagField *tf)
+{
+  ZTKKeyFieldListCell *cp;
+
+  /* empty key fields are skipped as well as ZTKKeyNext() does. */
+  zListForEach( &tf->kflist, cp )
+    if( !_ZTKKeyFieldIsEmpty( &cp->data ) ) return false;
+  return true;
+}
+
 /* count the number of tagged fields with a specified tag in a tag-and-key list of a ZTK format processor. */
 int ZTKCountTag(ZTK *ztk, const char *tag)
 {
@@ -323,7 +345,12 @@ int ZTKCountTag(ZTK *ztk, const char *tag)
   int count = 0;
 
   zListForEach( &ztk->tflist, cp )
-    if( strcmp( cp->data.tag, tag ) == 0 ) count++;
+    if( strcmp( cp->data.tag, tag ) == 0 ){
+      if( _ZTKTagFieldIsEmpty( &cp->data ) ){
+        ZRUNWARN( ZEDA_WARN_ZTK_EMPTY_TAG, tag );
+      } else
+        count++;
+    }
   return count;
 }
 
@@ -335,7 +362,12 @@ int ZTKCountKey(ZTK *ztk, const char *key)
 
   if( !ztk->tf_cp ) return 0;
   zListForEach( &ztk->tf_cp->data.kflist, cp )
-    if( strcmp( cp->data.key, key ) == 0 ) count++;
+    if( strcmp( cp->data.key, key ) == 0 ){
+      if( _ZTKKeyFieldIsEmpty( &cp->data ) ){
+        ZRUNWARN( ZEDA_WARN_ZTK_EMPTY_KEY, key, ztk->tf_cp->data.tag );
+      } else
+        count++;
+    }
   return count;
 }
 
@@ -504,28 +536,30 @@ void *ZTKEvalKey(void *obj, void *arg, ZTK *ztk, const ZTKPrp prp[], size_t prpn
 }
 
 /* print out a key field of a ZTK format processor based on a ZTK property. */
-void ZTKPrpKeyFPrint(FILE *fp, const void *obj, const ZTKPrp prp[], size_t prpnum)
+bool ZTKPrpKeyFPrint(FILE *fp, const void *obj, const ZTKPrp prp[], size_t prpnum)
 {
   uint i;
-  int j, k;
-  fpos_t pos;
+  int j;
+  FILE *fp_null;
 
+  /* each print-out function is firstly applied to a null stream in order
+   * to check if the key is to be printed out. If the null stream is
+   * unavailable, all keys are printed out, and false is returned.
+   * A key without value is skipped when parsed. */
+  fp_null = zFileOpenNull();
   for( i=0; i<prpnum; i++ )
     if( prp[i]._fprint )
       for( j=0; j<prp[i].num; j++ ){
-        if( fp != stdout && fp != stderr )
-          fgetpos( fp, &pos );
-        fprintf( fp, "%s: ", prp[i].str );
-        if( !prp[i]._fprint( fp, j, obj ) ){
-          if( fp != stdout && fp != stderr )
-            fsetpos( fp, &pos );
-          else{
-            for( k=strlen(prp[i].str)+2; k>0; k-- )
-              fputc( '\b', fp );
-            fprintf( fp, "\033[0K" );
-          }
+        if( fp_null ){
+          rewind( fp_null );
+          if( !prp[i]._fprint( fp_null, j, obj ) ) continue;
         }
+        fprintf( fp, "%s: ", prp[i].str );
+        if( !prp[i]._fprint( fp, j, obj ) ) fprintf( fp, "\n" );
       }
+  if( !fp_null ) return false;
+  fclose( fp_null );
+  return true;
 }
 
 /* evaluate a tag field of a ZTK format processor based on a ZTK property. */

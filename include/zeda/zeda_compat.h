@@ -46,6 +46,15 @@
 # endif /* _DEFINED_INT8 */
 #endif /* __WINDOWS__ */
 
+/* null device */
+#ifndef ZEDA_NULL_DEVICE
+# if defined( __WINDOWS__ ) && !defined( __CYGWIN__ )
+#  define ZEDA_NULL_DEVICE "NUL"
+# else
+#  define ZEDA_NULL_DEVICE "/dev/null"
+# endif
+#endif /* ZEDA_NULL_DEVICE */
+
 /* NetBSD and GNU C already defines uint and ulong in sys/types.h */
 #if defined( _NETBSD_SOURCE ) || defined( __USE_GNU ) || defined( __USE_MISC )
 #define _DEFINED_UINT 1
