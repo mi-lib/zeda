@@ -38,11 +38,11 @@ __ZEDA_EXPORT char *zGetSuffix(const char *name);
  * If \a org already has the same suffix with \a suffix,
  * \a org is simply copied to \a dest.
  * \a size is the size of the destination buffer.
+ * \a dest can be the same with \a org.
  * \return
- * a pointer \a dest is returned.
- * \note
- * \a dest must have enough size for \a org, '.' and
- * the additional \a suffix.
+ * a pointer \a dest is returned. If the resultant pathname does not
+ * fit in \a size bytes, the null pointer is returned without
+ * modifying \a dest.
  */
 __ZEDA_EXPORT char *zAddSuffix(const char *org, const char *suffix, char *dest, size_t size);
 
@@ -54,11 +54,11 @@ __ZEDA_EXPORT char *zAddSuffix(const char *org, const char *suffix, char *dest, 
  * If \a org does not have a suffix, it simply concatenates \a suffix
  * to \a org.
  * \a size is the size of the destination buffer.
+ * \a dest can be the same with \a org.
  * \return
- * a pointer \a dest is returned.
- * \note
- * \a dest must have enough size for the suffix-exempt \a org, '.'
- * and \a suffix.
+ * a pointer \a dest is returned. If the resultant pathname does not
+ * fit in \a size bytes, the null pointer is returned without
+ * modifying \a dest.
  */
 __ZEDA_EXPORT char *zReplaceSuffix(const char *org, const char *suffix, char *dest, size_t size);
 

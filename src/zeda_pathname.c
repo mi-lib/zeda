@@ -14,15 +14,35 @@ char *zGetSuffix(const char *name)
   return ( cp = (char *)strrchr( name, '.' ) ) ? cp+1 : NULL;
 }
 
+/* put a suffix at a position of a pathname; return the null pointer if the buffer is short. */
+static char *_zPutSuffix(const char *org, size_t len, const char *suffix, char *dest, size_t size)
+{
+  size_t len_suffix;
+
+  if( len + 1 + ( len_suffix = strlen( suffix ) ) >= size ) return NULL;
+  memmove( dest, org, len );
+  dest[len] = '.';
+  memcpy( dest+len+1, suffix, len_suffix+1 );
+  return dest;
+}
+
 /* concatenate suffix to a pathname. */
 char *zAddSuffix(const char *org, const char *suffix, char *dest, size_t size)
 {
   char *sfx;
+  size_t len;
 
-  zStrCopy( dest, org, size );
-  if( !( sfx = zGetSuffix(dest) ) || strcmp( sfx, suffix ) ){
-    zStrAddChar( dest, size, '.' );
-    strcat( dest, suffix );
+  len = strlen( org );
+  if( ( sfx = zGetSuffix( org ) ) && strcmp( sfx, suffix ) == 0 ){
+    if( len >= size ){
+      ZRUNERROR( ZEDA_ERR_TOOLONG_PATHNAME, org, suffix );
+      return NULL;
+    }
+    return (char *)memmove( dest, org, len+1 );
+  }
+  if( !_zPutSuffix( org, len, suffix, dest, size ) ){
+    ZRUNERROR( ZEDA_ERR_TOOLONG_PATHNAME, org, suffix );
+    return NULL;
   }
   return dest;
 }
@@ -31,13 +51,12 @@ char *zAddSuffix(const char *org, const char *suffix, char *dest, size_t size)
 char *zReplaceSuffix(const char *org, const char *suffix, char *dest, size_t size)
 {
   char *sfx;
+  size_t len;
 
-  zStrCopy( dest, org, size );
-  if( !( sfx = zGetSuffix(dest) ) ){
-    zStrAddChar( dest, size, '.' );
-    strcat( dest, suffix );
-  } else if( strcmp( sfx, suffix ) ){
-    zStrCopy( sfx, suffix, size-(size_t)(sfx-dest) );
+  len = ( sfx = zGetSuffix( org ) ) ? (size_t)( sfx - 1 - org ) : strlen( org );
+  if( !_zPutSuffix( org, len, suffix, dest, size ) ){
+    ZRUNERROR( ZEDA_ERR_TOOLONG_PATHNAME, org, suffix );
+    return NULL;
   }
   return dest;
 }
@@ -92,10 +111,12 @@ FILE *zOpenFile(const char filename[], const char *suffix, const char *mode)
   FILE *fp;
 
   if( ( fp = fopen( filename, mode ) ) ) return fp;
-  if( suffix ){
-    zAddSuffix( filename, suffix, fullname, BUFSIZ );
-    if( ( fp = fopen( fullname, mode ) ) ) return fp;
+  if( !suffix ){
+    ZOPENERROR( filename );
+    return NULL;
   }
+  if( !zAddSuffix( filename, suffix, fullname, BUFSIZ ) ) return NULL;
+  if( ( fp = fopen( fullname, mode ) ) ) return fp;
   ZOPENERROR( fullname );
   return NULL;
 }
