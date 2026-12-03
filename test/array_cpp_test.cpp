@@ -159,7 +159,6 @@ void assert_quicksort(void)
   const int n = 100;
   int_array_t array{ n };
 
-  zArrayAlloc( &array, int, n );
   for(int i=0; i<n; i++ )
     *array.get( i ) = zRandI(-10,10);
   array.sort( cmp, NULL );
