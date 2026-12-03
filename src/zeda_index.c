@@ -240,20 +240,13 @@ void zIndexSort(zIndex index)
   zQuickSort( zIndexBufNC(index), zIndexSizeNC(index), sizeof(int), _zIndexSortCmp, NULL );
 }
 
-/* randomly shuffle components of an integer vector. */
-zIndex zIndexShuffle(zIndex index, int count)
+/* randomly shuffle components of an integer vector (Fisher-Yates' algorithm). */
+zIndex zIndexShuffle(zIndex index)
 {
-  int i, i1, i2;
+  int i;
 
-  if( count == 0 )
-    count = zIndexSizeNC(index) * 3;
-  for( i=0; i<count; i++ ){
-    i1 = zRandI( 0, zIndexSizeNC(index)-1 );
-    do{
-      i2 = zRandI( 0, zIndexSizeNC(index)-1 );
-    } while( i2 == i1 );
-    zIndexSwap( index, i1, i2 );
-  }
+  for( i=zIndexSizeNC(index)-1; i>0; i-- )
+    zIndexSwapNC( index, i, zRandI( 0, i ) );
   return index;
 }
 

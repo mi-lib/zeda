@@ -53,7 +53,7 @@ struct zIndexStruct : public _zIndexStruct {
   bool removeVal(int val);
   int insertVal(int val);
   void sort();
-  zIndex shuffle(int count);
+  zIndex shuffle();
   friend std::ostream &operator<<(std::ostream &stream, const zIndex index);
 };
 #else
@@ -273,13 +273,17 @@ __ZEDA_EXPORT void zIndexSort(zIndex index);
 
 /*! \brief randomly shuffle components of an integer vector.
  *
- * zIndexShuffle() randomly shuffles components of an integer vector \a index.
- * \a count is the number of shuffles. If 0 is given for it, it is replaced is three times of the size
- * of \a index as the default number.
+ * zIndexShuffle() randomly shuffles components of an integer vector \a index, so that every
+ * permutation of the components is equally likely to be obtained.
+ * It is based on Fisher-Yates' algorithm:
+ *  R. A. Fisher and F. Yates, Statistical Tables for Biological, Agricultural and Medical Research,
+ *  Oliver and Boyd, 1938.
+ * and its in-place version:
+ *  R. Durstenfeld, Algorithm 235: Random Permutation, Communications of the ACM, 7(7), p. 420, 1964.
  * \return
  * zIndexShuffle() always returns the pointer \a index.
  */
-__ZEDA_EXPORT zIndex zIndexShuffle(zIndex index, int count);
+__ZEDA_EXPORT zIndex zIndexShuffle(zIndex index);
 
 #ifndef __KERNEL__
 /*! \brief scan an array of integer values from a file.
@@ -361,7 +365,7 @@ inline zIndex zIndexStruct::remove(int i){ return zIndexRemove( this, i ); }
 inline bool zIndexStruct::removeVal(int val){ return zIndexRemoveVal( this, val ); }
 inline int zIndexStruct::insertVal(int val){ return zIndexInsertVal( this, val ); }
 inline void zIndexStruct::sort(){ zIndexSort( this ); }
-inline zIndex zIndexStruct::shuffle(int count){ return zIndexShuffle( this, count ); }
+inline zIndex zIndexStruct::shuffle(){ return zIndexShuffle( this ); }
 inline std::ostream &operator<<(std::ostream &stream, const zIndex index){
   stream << index->size << " ( " << (*index)[0];
   for(int i=1; i<index->size; i++ ) stream << ", " << (*index)[i];

@@ -115,7 +115,7 @@ void assert_index_shuffle(void)
   int i, count;
   bool result = true;
 
-  index->shuffle( 0 );
+  index->shuffle();
   for( count=0, i=0; i<index->size; i++ )
     if( (*index)[i] == i ) count++;
   if( count > index->size / 3 ) result = false;

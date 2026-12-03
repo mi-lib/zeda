@@ -1,3 +1,5 @@
+2026.12.03. Modified the test of zIndexShuffle to check the mean number of fixed points and the appearance of odd permutations over multiple trials. [test]
+2026.12.03. Reimplemented zIndexShuffle based on Fisher-Yates' algorithm. [zeda_index]
 2026.12.03. Added tests of zFileOpenNull, ZTKPrpKeyFPrint, ZTKCountTag and ZTKCountKey. [test]
 2026.12.03. Modified ZTKCountTag and ZTKCountKey not to count empty tags and keys. [zeda_ztk, zeda_errmsg]
 2026.12.03. Modified ZTKPrpKeyFPrint to return false if it fails to open a null stream. [zeda_ztk]
