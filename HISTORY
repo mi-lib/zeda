@@ -1,3 +1,6 @@
+2026.12.03. Abolished zStrCatPrint. [zeda_string]
+2026.12.03. Added tests of zAppendSuffix. [test]
+2026.12.03. Added zAppendSuffix to append a suffix to a pathname unconditionally. [zeda_pathname]
 2026.12.03. Added tests of zAddSuffix and zReplaceSuffix with short buffers and with the same source and destination. [test]
 2026.12.03. Fixed zOpenFile to check the result of zAddSuffix, and not to refer to an uninitialized buffer when no suffix is given. [zeda_pathname]
 2026.12.03. Modified zAddSuffix and zReplaceSuffix to return the null pointer if the buffer is too short. [zeda_pathname, zeda_errmsg]

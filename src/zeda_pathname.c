@@ -26,6 +26,16 @@ static char *_zPutSuffix(const char *org, size_t len, const char *suffix, char *
   return dest;
 }
 
+/* append suffix to a pathname unconditionally. */
+char *zAppendSuffix(const char *org, const char *suffix, char *dest, size_t size)
+{
+  if( !_zPutSuffix( org, strlen( org ), suffix, dest, size ) ){
+    ZRUNERROR( ZEDA_ERR_TOOLONG_PATHNAME, org, suffix );
+    return NULL;
+  }
+  return dest;
+}
+
 /* concatenate suffix to a pathname. */
 char *zAddSuffix(const char *org, const char *suffix, char *dest, size_t size)
 {

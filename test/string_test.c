@@ -325,6 +325,22 @@ void assert_pathname(void)
     if( !zReplaceSuffix( "abc", "suffix", buf, 11 ) || strcmp( buf, "abc.suffix" ) != 0 || buf[11] != 'x' ) result = false;
     zAssert( zReplaceSuffix (short buffer), result );
   }
+  { /* zAppendSuffix */
+    char buf[12];
+    bool result = true;
+    if( !zAppendSuffix( "a", "r", buf, sizeof(buf) ) || strcmp( buf, "a.r" ) != 0 ) result = false;
+    if( !zAppendSuffix( "a.r", "r", buf, sizeof(buf) ) || strcmp( buf, "a.r.r" ) != 0 ) result = false;
+    if( !zAppendSuffix( "a.b", "r", buf, sizeof(buf) ) || strcmp( buf, "a.b.r" ) != 0 ) result = false;
+    zAssert( zAppendSuffix, result );
+    result = true;
+    memset( buf, 'x', sizeof(buf) );
+    if( !zAppendSuffix( "abc.r", "zvs", buf, 10 ) || strcmp( buf, "abc.r.zvs" ) != 0 || buf[10] != 'x' ) result = false;
+    memset( buf, 'x', sizeof(buf) );
+    if( zAppendSuffix( "abc.r", "zvs", buf, 9 ) || buf[0] != 'x' ) result = false;
+    zAssert( zAppendSuffix (short buffer), result );
+    strcpy( buf, "a.r" );
+    zAssert( zAppendSuffix (same buffer), zAppendSuffix( buf, "r", buf, sizeof(buf) ) && strcmp( buf, "a.r.r" ) == 0 );
+  }
   strcpy( str1, "path/test" );
   zAssert( zAddSuffix (same buffer), strcmp( zAddSuffix( str1, "suffix", str1, BUFSIZ ), "path/test.suffix" ) == 0 );
   zAssert( zReplaceSuffix (same buffer), strcmp( zReplaceSuffix( str1, "sfx", str1, BUFSIZ ), "path/test.sfx" ) == 0 );
