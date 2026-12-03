@@ -348,9 +348,28 @@ void assert_pathname(void)
   zGetBasename( "C:\\user\\foo\\baa.d\\woo\\yeah.sfx", str1, BUFSIZ );
   zGetBasename( "C:\\user\\foo\\baa.d\\woo\\yeah", str2, BUFSIZ );
   zAssert( zGetBasename, strcmp( str1, "yeah" ) == 0 && strcmp( str2, "yeah" ) == 0 );
+  zAssert( zGetBasename (slash delimiter), strcmp( zGetBasename( "/home/user/dummy.suf", str1, BUFSIZ ), "dummy" ) == 0 );
+  zAssert( zGetBasename (double suffix), strcmp( zGetBasename( "dir/a.r.zvs", str1, BUFSIZ ), "a.r" ) == 0 );
+  zAssert( zGetBasename (no directory), strcmp( zGetBasename( "foo", str1, BUFSIZ ), "foo" ) == 0 );
+  { /* short buffers */
+    char buf[8];
+    bool result = true;
+    memset( buf, 'x', sizeof(buf) );
+    if( !zGetBasename( "dir/abcd.efghij", buf, 5 ) || strcmp( buf, "abcd" ) != 0 || buf[5] != 'x' ) result = false;
+    memset( buf, 'x', sizeof(buf) );
+    if( zGetBasename( "dir/abcde.f", buf, 5 ) || buf[0] != 'x' ) result = false;
+    zAssert( zGetBasename (short buffer), result );
+  }
   zStrCopy( str1, "C:\\user\\foo\\baa.d\\woo\\yeah.sfx", BUFSIZ );
   zGetBasenameDRC( str1 );
-  zAssert( zGetBasenameDRC, strcmp( str1, "yeah" ) == 0 );
+  zStrCopy( str2, "foo", BUFSIZ );
+  zGetBasenameDRC( str2 );
+  zAssert( zGetBasenameDRC, strcmp( str1, "yeah" ) == 0 && strcmp( str2, "foo" ) == 0 );
+  zStrCopy( str1, "foo.sfx", BUFSIZ );
+  zGetBasenameDRC( str1 );
+  zStrCopy( str2, "dir/a.r.zvs", BUFSIZ );
+  zGetBasenameDRC( str2 );
+  zAssert( zGetBasenameDRC (suffix only), strcmp( str1, "foo" ) == 0 && strcmp( str2, "a.r" ) == 0 );
   zAssert( zGetDirFilename,
     test_getdirfilename( "C:\\abcde\\fghij\\klmno\\pqr.stu", "C:\\abcde\\fghij\\klmno\\", "pqr.stu", 3 ) &&
     test_getdirfilename( "/usr/local/src/", "/usr/local/src/", "", 2 ) &&
@@ -363,18 +382,89 @@ void assert_pathname(void)
   zAssert( zCutSuffix, strcmp( str1, "path/test.dummy" ) == 0 );
 }
 
+/* compare a string search function with strstr() for random strings of a small alphabet. */
+/* generate a random string of a small alphabet including non-ASCII charactors. */
+void strsearch_random_str(char *str, int len)
+{
+  const char alphabet[] = { 'a', 'b', (char)0xe3, (char)0x81 };
+  int i;
+
+  for( i=0; i<len; i++ ) str[i] = alphabet[zRandI( 0, sizeof(alphabet)-1 )];
+  str[len] = '\0';
+}
+
+/* compare a string search function with strstr() for random strings. */
+bool check_strsearch_random(char *(* search)(char*,char*))
+{
+  char text[32], pat[8];
+  int k;
+
+  for( k=0; k<10000; k++ ){
+    strsearch_random_str( text, zRandI( 0, sizeof(text)-1 ) );
+    strsearch_random_str( pat, zRandI( 0, sizeof(pat)-1 ) );
+    if( search( text, pat ) != strstr( text, pat ) ) return false;
+  }
+  return true;
+}
+
+/* compare zStrSearchBMH() with zStrSearchKMP() for random strings. */
+bool check_strsearch_bm_kmp(void)
+{
+  char text[64], pat[8];
+  int k;
+
+  for( k=0; k<10000; k++ ){
+    strsearch_random_str( text, zRandI( 0, sizeof(text)-1 ) );
+    strsearch_random_str( pat, zRandI( 0, sizeof(pat)-1 ) );
+    if( zStrSearchBMH( text, pat ) != zStrSearchKMP( text, pat ) ) return false;
+  }
+  return true;
+}
+
 void assert_strsearch(void)
 {
   char *str = "abcdefgabcdefeabcedfg";
+  char *rep = "aabaabaaab";
 
   zAssert( zStrSearchKMP,
     zStrSearchKMP( str, "def" ) == &str[3] &&
     zStrSearchKMP( str, "defe" ) == &str[10] &&
     zStrSearchKMP( str, "gabd" ) == NULL );
-  zAssert( zStrSearchBM,
-    zStrSearchBM( str, "def" ) == &str[3] &&
-    zStrSearchBM( str, "defe" ) == &str[10] &&
-    zStrSearchBM( str, "gabd" ) == NULL );
+  zAssert( zStrSearchKMP (special cases),
+    zStrSearchKMP( rep, "aabaaab" ) == &rep[3] &&
+    zStrSearchKMP( "abababc", "ababc" ) != NULL &&
+    zStrSearchKMP( "abc", "abcd" ) == NULL &&
+    zStrSearchKMP( "", "a" ) == NULL &&
+    zStrSearchKMP( str, "" ) == str );
+  zAssert( zStrSearchKMP (random), check_strsearch_random( zStrSearchKMP ) );
+  zAssert( zStrSearchBMH,
+    zStrSearchBMH( str, "def" ) == &str[3] &&
+    zStrSearchBMH( str, "defe" ) == &str[10] &&
+    zStrSearchBMH( str, "gabd" ) == NULL );
+  zAssert( zStrSearchBMH (special cases),
+    zStrSearchBMH( rep, "aabaaab" ) == &rep[3] &&
+    zStrSearchBMH( "abababc", "ababc" ) != NULL &&
+    zStrSearchBMH( "abc", "abcd" ) == NULL &&
+    zStrSearchBMH( "", "a" ) == NULL &&
+    zStrSearchBMH( str, "" ) == str );
+  zAssert( zStrSearchBMH (random), check_strsearch_random( zStrSearchBMH ) );
+  { /* patterns longer than 255 charactors (shifts are clamped) */
+    char text[1001], pat1[301], pat2[301];
+    /* text: 'a' x 1000 except text[600] = text[700] = 'b' */
+    memset( text, 'a', 1000 ); text[1000] = '\0';
+    text[600] = text[700] = 'b';
+    /* pat1: 'a' x 300, pat2: 'a' x 299 + 'b' */
+    memset( pat1, 'a', 300 ); pat1[300] = '\0';
+    strcpy( pat2, pat1 ); pat2[299] = 'b';
+    zAssert( zStrSearchBMH (long pattern),
+      zStrSearchBMH( text, pat1 ) == &text[0] &&
+      zStrSearchBMH( text+601, pat1 ) == NULL &&
+      zStrSearchBMH( text, pat2 ) == &text[301] &&
+      zStrSearchBMH( text+302, pat2 ) == NULL &&
+      zStrSearchKMP( text, pat2 ) == &text[301] &&
+      zStrSearchKMP( text+302, pat2 ) == NULL );
+  }
+  zAssert( zStrSearchBMH (compared with zStrSearchKMP), check_strsearch_bm_kmp() );
 }
 
 int main(void)

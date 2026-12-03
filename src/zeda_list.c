@@ -48,6 +48,7 @@ bool zIntListAdd(zIntList *list, int i)
   return true;
 }
 
+#ifndef __KERNEL__
 /* output a list of integer numbers. */
 void zIntListFPrint(FILE *fp, zIntList *list)
 {
@@ -68,3 +69,4 @@ void zIntListFPrint(FILE *fp, zIntList *list)
     fprintf( fp, "\n" );
   }
 }
+#endif /* __KERNEL__ */

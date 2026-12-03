@@ -9,7 +9,6 @@
 #ifndef __ZEDA_INDEX_H__
 #define __ZEDA_INDEX_H__
 
-#include <stdarg.h>
 #include <zeda/zeda_array.h>
 
 /* ********************************************************** */
@@ -271,6 +270,7 @@ __ZEDA_EXPORT int zIndexInsertVal(zIndex index, int val);
  */
 __ZEDA_EXPORT void zIndexSort(zIndex index);
 
+#ifndef __KERNEL__
 /*! \brief randomly shuffle components of an integer vector.
  *
  * zIndexShuffle() randomly shuffles components of an integer vector \a index, so that every
@@ -284,6 +284,7 @@ __ZEDA_EXPORT void zIndexSort(zIndex index);
  * zIndexShuffle() always returns the pointer \a index.
  */
 __ZEDA_EXPORT zIndex zIndexShuffle(zIndex index);
+#endif /* __KERNEL__ */
 
 #ifndef __KERNEL__
 /*! \brief scan an array of integer values from a file.

@@ -117,6 +117,7 @@ void assert_filesize(void)
     for( i=0; i<size; i++ )
       buf[i] = zRandI( 0, 0xff );
     fwrite( buf, 1, size, fp );
+    zFree( buf );
   } else
     ZALLOCERROR();
   fclose( fp );

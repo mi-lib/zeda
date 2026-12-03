@@ -6,6 +6,8 @@
 
 #include <zeda/zeda_binfile.h>
 
+#ifndef __KERNEL__
+
 /* endian-conversion-friendly I/O functions */
 
 #define ZEDA_BINFILE_DEF_FREAD( bit ) \
@@ -331,3 +333,5 @@ double zBinFileDoubleFRead(zBinFile *bf){
 size_t zBinFileDoubleFWrite(zBinFile *bf, double val){
   return bf->_fwrite_int64( bf->_fp, (int64_t *)&val );
 }
+
+#endif /* __KERNEL__ */

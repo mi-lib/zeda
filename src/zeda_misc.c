@@ -6,17 +6,7 @@
 
 #include <zeda/zeda_misc.h>
 
-/* entry point for MS-Windows .dll */
-#ifdef __WINDOWS__
-#pragma data_seg( ".share" )
-#pragma data_seg()
-__DEF_WINDLL
-#endif /* __WINDOWS__ */
-
-#include <math.h>
-#include <stdarg.h>
-#include <ctype.h>
-
+#ifndef __KERNEL__
 /* return the larger of two values. */
 double zMax(double x, double y){ return _zMax( x, y ); }
 /* return the smaller of two values. */
@@ -35,6 +25,7 @@ double zBound(double x, double b1, double b2)
   if( b1 > b2 ) zSwap( double, b1, b2 );
   return _zLimit( x, b1, b2 );
 }
+#endif /* __KERNEL__ */
 
 /* ********************************************************** */
 /* dynamic memory allocation.
@@ -45,8 +36,8 @@ void *zCloneMem(const void *src, size_t size)
 {
   void *dest;
 
-  if( !src ) return NULL;
-  if( !( dest = malloc( size ) ) ){
+  if( !src || size == 0 ) return NULL;
+  if( !( dest = zAlloc( ubyte, size ) ) ){
     ZALLOCERROR();
     return NULL;
   }
@@ -201,113 +192,18 @@ int zA2X(const char *str)
 /* translate an integer value to an ASCII string. */
 char *zI2A(int val, char *buf)
 {
-#ifdef __KERNEL__
-  int fig, base;
-  char *cp;
-
-  cp = buf;
-  if( val < 0 ){
-    *cp++ = '-';
-    val = -val;
-    size--;
-  }
-  if( ( base = (int)pow( 10, floor(log10(val))+1 ) ) == 0 )
-    strcat( cp, "0" );
-  else{
-    for( fig=base/10; --size>0 && base>1; base=fig, fig/=10 )
-      *cp++ = val % base / fig + '0';
-    *cp = '\0';
-  }
-#else
   sprintf( buf, "%d", val );
-#endif /* __KERNEL__ */
   return buf;
 }
 
-#ifdef __KERNEL__
-#define _zF2AFig1Val(val) \
- ( (int)floor(val) % 10 )
-#define _zF2AFig1(val,val_ten) \
- ( ( *(val_ten) = _zF2AFig1Val((val)) ) + '0' )
-
-/* pick up the bottom figure of the value. */
-static void _zF2AAdvance(double val, char *fig)
-{
-  if( _zF2AFig1Val(val) <= 5 ) return;
-  for( ; *fig=='9' || *fig=='.'; fig-- )
-    if( *fig != '.' ) *fig = '0';
-  (*fig)++;
-}
-#endif /* __KERNEL__ */
-
+#ifndef __KERNEL__
 /* translate a floating point number to an ASCII string. */
 char *zF2A(double val, char *buf)
 {
-#ifdef __KERNEL__
-#define ZF2A_FLOATSIZE 10
-  int i, fig;
-  double val10 = 0;
-  char *cp;
-
-  cp = buf;
-  if( val < 0 ){
-    *cp++ = '-';
-    val = -val;
-  }
-  if( val == 0 )
-    strncpy( buf, "0", 1 );
-  else if( val >= 1.0 ){
-    if( ( fig = (int)floor(log10(val)) + 1 ) <= ZF2A_FLOATSIZE ){
-      val *= pow( 0.1, fig-1 );
-      for( i=0; i<ZF2A_FLOATSIZE+fig; val*=10, i++ ){
-        val -= val10 * 10;
-        if( i == fig ) *cp++ = '.';
-        *cp++ = _zF2AFig1( val, &val10 );
-      }
-      _zF2AAdvance( val, cp-1 );
-      *cp = '\0';
-    } else{
-      val *= pow( 0.1, fig-1 );
-      *cp++ = _zF2AFig1( val, &val10 );
-      *cp++ = '.';
-      for( val*=10, i=0; i<ZF2A_FLOATSIZE; val*=10, i++ ){
-        val -= val10 * 10;
-        *cp++ = _zF2AFig1( val, &val10 );
-      }
-      _zF2AAdvance( val, cp-1 );
-      *cp++ = 'e';
-      zI2A( fig-1, cp );
-    }
-  } else{
-    if( ( fig = -(int)floor(log10(val)) ) < ZF2A_FLOATSIZE ){
-      *cp++ = '0';
-      *cp++ = '.';
-      for( i=1; i<fig; val*=10, i++ ) *cp++='0';
-      for( i=0; i<=ZF2A_FLOATSIZE-fig; i++ ){
-        val = ( val - val10 ) * 10;
-        *cp++ = _zF2AFig1( val, &val10 );
-      }
-      _zF2AAdvance( val, cp-1 );
-      *cp = '\0';
-    } else{
-      val *= pow( 10, fig );
-      *cp++ = _zF2AFig1( val, &val10 );
-      *cp++ = '.';
-      for( i=0; i<ZF2A_FLOATSIZE; i++ ){
-        val = ( val - val10 ) * 10;
-        *cp++ = _zF2AFig1( val, &val10 );
-      }
-      _zF2AAdvance( val, cp-1 );
-      *cp++ = 'e';
-      *cp++ = '-';
-      zI2A( fig, cp );
-    }
-  }
-#else
   sprintf( buf, "%.10g", val );
-#endif /* __KERNEL__ */
   return buf;
 }
+#endif /* __KERNEL__ */
 
 #ifndef __KERNEL__
 /* convert an integer number to a string with blank filled by a specified charactor. */

@@ -5,7 +5,8 @@
  */
 
 #include <zeda/zeda_strlist.h>
-#include <stdarg.h>
+
+#ifndef __KERNEL__
 
 /* add a string to the head of a list of strings. */
 zStrListCell *zStrListAdd(zStrList *list, const char *str)
@@ -107,3 +108,5 @@ zStrAddrListCell *zStrAddrListAdd(zStrAddrList *list, char *str)
   zListInsertHead( list, cell );
   return cell;
 }
+
+#endif /* __KERNEL__ */

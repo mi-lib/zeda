@@ -5,7 +5,8 @@
  */
 
 #include <zeda/zeda_option.h>
-#include <stdarg.h>
+
+#ifndef __KERNEL__
 
 /* ********************************************************** */
 /* CLASS: zOption
@@ -145,3 +146,5 @@ char *zGetArg(char ***argv)
   }
   return NULL;
 }
+
+#endif /* __KERNEL__ */

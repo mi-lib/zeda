@@ -11,6 +11,9 @@
 
 #include <zeda/zeda_bit.h>
 
+/*! binary file operations are not available in the kernel space */
+#ifndef __KERNEL__
+
 __BEGIN_DECLS
 
 /* endian-conversion-friendly I/O functions */
@@ -135,5 +138,7 @@ __ZEDA_EXPORT double zBinFileDoubleFRead(zBinFile *bf);
 __ZEDA_EXPORT size_t zBinFileDoubleFWrite(zBinFile *bf, double val);
 
 __END_DECLS
+
+#endif /* __KERNEL__ */
 
 #endif /* __ZEDA_BINFILE_H__ */

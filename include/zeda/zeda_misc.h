@@ -48,11 +48,13 @@ __BEGIN_DECLS
  * boundary \a l and the upper boundary \a u.
  */
 #define _zMax(x,y)     ( (x) >= (y) ? (x) : (y) )
-__ZEDA_EXPORT double zMax(double x, double y);
 #define _zMin(x,y)     ( (x) <= (y) ? (x) : (y) )
-__ZEDA_EXPORT double zMin(double x, double y);
 #define _zLimit(x,l,u) ( (x) <= (l) ? (l) : ( (x) >= (u) ? (u) : (x) ) )
+#ifndef __KERNEL__
+__ZEDA_EXPORT double zMax(double x, double y);
+__ZEDA_EXPORT double zMin(double x, double y);
 __ZEDA_EXPORT double zLimit(double x, double l, double u);
+#endif /* __KERNEL__ */
 
 /*!
  * \def zMax3(x,y)
@@ -61,8 +63,9 @@ __ZEDA_EXPORT double zLimit(double x, double l, double u);
  * return the smallest value of \a x, \a y, and \a z.
  */
 #define _zMax3(x,y,z)  ( (x) >= (y) ? _zMax( x, z ) : _zMax( y, z ) )
-__ZEDA_EXPORT double zMax3(double x, double y, double z);
 #define _zMin3(x,y,z)  ( (x) <= (y) ? _zMin( x, z ) : _zMin( y, z ) )
+#ifndef __KERNEL__
+__ZEDA_EXPORT double zMax3(double x, double y, double z);
 __ZEDA_EXPORT double zMin3(double x, double y, double z);
 
 /*! \brief
@@ -71,6 +74,7 @@ __ZEDA_EXPORT double zMin3(double x, double y, double z);
  * not matter.
  */
 __ZEDA_EXPORT double zBound(double x, double b1, double b2);
+#endif /* __KERNEL__ */
 
 /*! \brief
  * swap values of two data \a a and \a b.
@@ -97,23 +101,38 @@ __ZEDA_EXPORT double zBound(double x, double b1, double b2);
  * \def zFree(mem)
  * free memory allocated at \a mem.
  * \a mem is reset to be the null pointer after freeing the memory.
+ *
+ * \def _zFree(mem)
+ * free memory allocated at \a mem without resetting \a mem.
+ * \note
+ * In the kernel space, memory is allocated with GFP_KERNEL, which may sleep. Hence, zAlloc(),
+ * zAllocZero() and zRealloc() must not be used in atomic contexts such as interrupt handlers.
  */
 /* NOTE: zAlloc is implemented with calloc now but might be replaced with malloc for faster operations.
  */
+#ifndef __KERNEL__
 #define zAlloc(type,nmemb)     ( (nmemb) == 0 ? NULL : (type *)calloc( (nmemb), sizeof(type) ) )
 #define zAllocZero(type,nmemb) ( (nmemb) == 0 ? NULL : (type *)calloc( (nmemb), sizeof(type) ) )
 
-#define zFree(mem)             do{ if( (mem) ){ free( mem ); (mem) = NULL; } } while(0)
+#define _zFree(mem)            free( mem )
+#else
+#define zAlloc(type,nmemb)     ( (nmemb) == 0 ? NULL : (type *)kcalloc( (nmemb), sizeof(type), GFP_KERNEL ) )
+#define zAllocZero(type,nmemb) ( (nmemb) == 0 ? NULL : (type *)kcalloc( (nmemb), sizeof(type), GFP_KERNEL ) )
+
+#define _zFree(mem)            kfree( mem )
+#endif /* __KERNEL__ */
+#define zFree(mem)             do{ if( (mem) ){ _zFree( mem ); (mem) = NULL; } } while(0)
 
 /*!
  * \def zRealloc(mem,type,nmemb)
  * reallocate memory where \a mem points.
  * \a nmemb is the number of data to be reallocated.
  * \a type is the type of the data.
- * \note zRealloc() is not available in the kernel space.
  */
 #ifndef __KERNEL__
 #define zRealloc(mem,type,nmemb) (type *)realloc( (void *)mem, sizeof(type)*(nmemb) )
+#else
+#define zRealloc(mem,type,nmemb) (type *)krealloc( (void *)mem, sizeof(type)*(nmemb), GFP_KERNEL )
 #endif /* __KERNEL__ */
 
 #define ZDEF_ALLOC_FUNCTION_PROTOTYPE(type) type *type##Alloc(void)
@@ -143,10 +162,8 @@ ZDEF_ALLOC_FUNCTION_PROTOTYPE( type ){ \
  * zCloneMem() and zClone() return a pointer to the newly allocated memory if they succeed. Otherwise,
  * they return the null pointer.
  */
-#ifndef __KERNEL__
 __ZEDA_EXPORT void *zCloneMem(const void *src, size_t size);
 #define zClone(src,type,nmemb) (type *)zCloneMem( src, sizeof(type)*nmemb )
-#endif /* __KERNEL__ */
 
 /*! \} */
 
@@ -291,6 +308,7 @@ __ZEDA_EXPORT int zA2X(const char *str);
  */
 __ZEDA_EXPORT char *zI2A(int val, char *buf);
 
+#ifndef __KERNEL__
 /*! \brief convert a d-float value to a string.
  *
  * zF2A() converts a double-precision floating point
@@ -302,6 +320,7 @@ __ZEDA_EXPORT char *zI2A(int val, char *buf);
  * It assumes that \a 'buf' has an enough size.
  */
 __ZEDA_EXPORT char *zF2A(double val, char *buf);
+#endif /* __KERNEL__ */
 
 #ifndef __KERNEL__
 /*! \brief convert an integer to a string with a blank

@@ -93,7 +93,7 @@ static void __##node_t##NodeDestroy(node_t *node){ \
   if( node->child[1] ) \
     __##node_t##NodeDestroy( node->child[1] ); \
   if( _##node_t##DataDestroy ) _##node_t##DataDestroy( &(node)->data ); \
-  free( node ); \
+  _zFree( node ); \
 } \
 \
 ZEDA_DEF_TREE_CLASS_DESTROY_PROTOTYPE(node_t){ \
