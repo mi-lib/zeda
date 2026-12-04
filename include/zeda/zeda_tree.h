@@ -99,6 +99,8 @@ static void __##node_t##NodeDestroy(node_t *node){ \
 ZEDA_DEF_TREE_CLASS_DESTROY_PROTOTYPE(node_t){ \
   if( tree->child[0] ) \
     __##node_t##NodeDestroy( tree->child[0] ); \
+  if( tree->child[1] ) /* the root of a tree, e.g. zVec3DTree, can have the second branch */ \
+    __##node_t##NodeDestroy( tree->child[1] ); \
   node_t##Init( tree ); \
 } \
 \
