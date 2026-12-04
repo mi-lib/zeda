@@ -39,15 +39,19 @@
 #  include <cstdio>
 #  include <cstdlib>
 #  include <cstring>
+#  include <cctype>
+#  include <cstdarg>
+#  include <ctime>
 # else
 #  include <stdio.h>
 #  include <stdlib.h>
 #  include <string.h>
+#  include <ctype.h>
+#  include <stdarg.h>
+#  include <time.h>
 # endif /* __cplusplus */
 #include <sys/stat.h>
 #endif /* __KERNEL__ */
-
-#include <time.h>
 
 /*!
  * \def ZDECL_STRUCT, ZDECL_UNION, ZDEF_STRUCT, ZDEF_UNION
@@ -83,14 +87,25 @@ __BEGIN_DECLS
 
 /*! \brief default buffer size.
  *
- * BUFSIZ is defined in the standard C library. This macro is
- * validated in non-standard C environments as a moderate value.
+ * BUFSIZ is defined in the standard C library. This macro is validated in non-standard C environments
+ * as a moderate value.
  */
 #ifndef BUFSIZ
 #define BUFSIZ 512
 #endif /* BUFSIZ */
 
-#if ( defined( __cplusplus ) && __cplusplus < 201103L ) || ( defined(__STDC_VERSION__) && __STDC_VERSION__ < 199901L )
+/*! \brief end-of-file indicator.
+ *
+ * EOF is defined in the standard C library. This macro is validated in non-standard C environments with
+ * the same value.
+ */
+#ifndef EOF
+#define EOF (-1)
+#endif /* EOF */
+
+#if defined( __KERNEL__ )
+/* size-fixed integer family is defined in linux/types.h */
+#elif ( defined( __cplusplus ) && __cplusplus < 201103L ) || ( defined(__STDC_VERSION__) && __STDC_VERSION__ < 199901L )
 /* size-fixed integer family */
 /* might be already defined in stdint.h or sys/types.h conforming to C99 */
 typedef unsigned char      uint8_t;      /*!< 8-bit unsigned integer */
@@ -161,7 +176,9 @@ typedef unsigned long  ulong;  /*!< unsigned long integer. */
 # include <float.h>
 #endif /* __cplusplus */
 
-#if defined( __STDC_VERSION__) && __STDC_VERSION__ >= 199901L
+#if defined( _DEFINED_BOOL )
+/* bool is already defined */
+#elif defined( __STDC_VERSION__) && __STDC_VERSION__ >= 199901L
 /* C99 */
 #include <stdbool.h>
 #else

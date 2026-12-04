@@ -64,6 +64,7 @@
 
 #define ZEDA_ERR_EMPTY_STRING              "empty string"
 #define ZEDA_ERR_TOOLONG_PATHNAME          "too long pathname %s with suffix %s for the buffer"
+#define ZEDA_ERR_TOOLONG_BASENAME          "too long base name of %s for the buffer"
 
 #define ZEDA_ERR_ARRAY_UNABLETORESIZE      "cannot resize array to %d/%d, need to reallocate"
 #define ZEDA_ERR_ARRAY2_UNABLETORESIZE     "cannot resize two-dimensional array to %dx%d (capacity=%dx%d), need to reallocate"

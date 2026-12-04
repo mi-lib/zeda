@@ -189,7 +189,7 @@ typedef struct{ \
  * \param arr a pointer to the array to be freed.
  */
 #define zArrayFree(array) do{\
-  free( zArrayBuf(array) ); \
+  _zFree( zArrayBuf(array) ); \
   zArrayInit( array ); \
 } while(0)
 
@@ -212,11 +212,6 @@ typedef struct{ \
  */
 #define zArrayFindName(array,name,ptr) \
   zNameFind( zArrayBuf(array), zArraySize(array), name, ptr )
-
-#ifndef __KERNEL__
-/* since realloc() is not implemented in kernel space,
- * the following methods are only available in user space.
- */
 
 /*! \brief reallocate buffer of an array.
  *
@@ -357,7 +352,7 @@ typedef struct{ \
   } \
 } while(0)
 
-#endif /* __KERNEL__ */
+
 
 /*! \brief partition an array of pointers.
  *
@@ -634,7 +629,7 @@ typedef struct{ \
  * \param array a pointer to the array to be freed.
  */
 #define zArray2Free(array) do{\
-  free( zArray2Buf(array) );\
+  _zFree( zArray2Buf(array) );\
   zArray2Init( array );\
 } while(0)
 

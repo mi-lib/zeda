@@ -517,9 +517,11 @@ __BEGIN_DECLS
 /*! \brief add an integer numer to a list. */
 __ZEDA_EXPORT bool zIntListAdd(zIntList *list, int i);
 
+#ifndef __KERNEL__
 /*! \brief output a list of integer numbers. */
 __ZEDA_EXPORT void zIntListFPrint(FILE *fp, zIntList *list);
 #define zIntListPrint(list) zIntListFPrint( stdout, list )
+#endif /* __KERNEL__ */
 
 __END_DECLS
 

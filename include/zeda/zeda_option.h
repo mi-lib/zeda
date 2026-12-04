@@ -13,7 +13,6 @@
     kernel space */
 #ifndef __KERNEL__
 
-#include <ctype.h>
 #include <zeda/zeda_strlist.h>
 
 /* ********************************************************** */

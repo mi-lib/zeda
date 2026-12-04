@@ -5,7 +5,6 @@
  */
 
 #include <zeda/zeda_string.h>
-#include <ctype.h>
 
 static const char *zeda_nullstring = "";
 char *zNullStr(void){ return (char *)zeda_nullstring; }
@@ -153,30 +152,29 @@ char *zCutNL(char *str)
 }
 
 /* convert charactors in a string to uppercases. */
-static char *_zStrConv(const char *src, size_t size, char *dest, int (* _method)(int))
+char *zStrToUpper(const char *src, size_t size, char *dest)
 {
   char *cp;
   size_t s;
 
-  for( cp=dest, s=0; s<size && *src; s++ )
-    *cp++ = _method( *src++ );
+  for( cp=dest, s=0; s<size && *src; s++, src++ )
+    *cp++ = toupper( (unsigned char)*src );
   *cp = '\0';
   return dest;
-}
-
-/* convert charactors in a string to uppercases. */
-char *zStrToUpper(const char *src, size_t size, char *dest)
-{
-  return _zStrConv( src, size, dest, toupper );
 }
 
 /* convert charactors in a string to lowercases. */
 char *zStrToLower(const char *src, size_t size, char *dest)
 {
-  return _zStrConv( src, size, dest, tolower );
+  char *cp;
+  size_t s;
+
+  for( cp=dest, s=0; s<size && *src; s++, src++ )
+    *cp++ = tolower( (unsigned char)*src );
+  *cp = '\0';
+  return dest;
 }
 
-#ifndef __KERNEL__
 static const char zeda_delimiter_default[] = {
   (char)EOF, '\t', '\v', '\f', '\n', '\r',
   ' ', ',', ';', ':', '|', '(', ')', '{', '}', '\0'
@@ -228,6 +226,7 @@ bool zStrIsHex(const char *str)
   return true;
 }
 
+#ifndef __KERNEL__
 /* skip whitespaces in a file. */
 char zFSkipWS(FILE *fp)
 {
@@ -240,6 +239,7 @@ char zFSkipWS(FILE *fp)
   ungetc( c, fp );
   return c;
 }
+#endif /* __KERNEL__ */
 
 /* skip whitespaces in a string. */
 char *zSSkipWS(char *str)
@@ -248,6 +248,7 @@ char *zSSkipWS(char *str)
   return str;
 }
 
+#ifndef __KERNEL__
 /* skip certain charactors in a file. */
 char zFSkipIncludedChar(FILE *fp, const char *s)
 {
@@ -260,6 +261,7 @@ char zFSkipIncludedChar(FILE *fp, const char *s)
   ungetc( c, fp );
   return c;
 }
+#endif /* __KERNEL__ */
 
 /* skip certain charactors in a string. */
 char *zSSkipIncludedChar(char *str, const char *s)
@@ -268,11 +270,13 @@ char *zSSkipIncludedChar(char *str, const char *s)
   return str;
 }
 
+#ifndef __KERNEL__
 /* skip delimiters in a file. */
 char zFSkipDelimiter(FILE *fp)
 {
   return zFSkipIncludedChar( fp, zeda_delimiter );
 }
+#endif /* __KERNEL__ */
 
 /* skip delimiters in a string. */
 char *zSSkipDelimiter(char *str)
@@ -288,6 +292,7 @@ void zSetCommentIdent(char ident){ zcommentident = ident; }
 /* reset the comment identifier. */
 void zResetCommentIdent(void){ zSetCommentIdent( ZDEFAULT_COMMENT_IDENT ); }
 
+#ifndef __KERNEL__
 /* skip comments in a file. */
 char zFSkipComment(FILE *fp)
 {
@@ -328,6 +333,7 @@ static char *_zFFencedToken(FILE *fp, char *tkn, size_t size, const char begin_i
   tkn[i] = '\0';
   return tkn;
 }
+#endif /* __KERNEL__ */
 
 /* get a fenced token from a vanilla string and return a pointer immediately after the string. */
 static char *_zSFencedToken(char *str, char *tkn, size_t size, const char begin_ident, const char end_ident)
@@ -362,11 +368,13 @@ static char *_zStrUnfence(const char *src, char *dest, const char begin_ident, c
   return dest;
 }
 
+#ifndef __KERNEL__
 static char *_zFFencedTokenAndUnfence(FILE *fp, char *tkn, size_t size, const char begin_ident, const char end_ident)
 {
   if( !_zFFencedToken( fp, tkn, size, begin_ident, end_ident ) ) return NULL;
   return _zStrUnfence( tkn, tkn, begin_ident, end_ident );
 }
+#endif /* __KERNEL__ */
 
 static char *_zSFencedTokenAndUnfence(char *str, char *tkn, size_t size, const char begin_ident, const char end_ident)
 {
@@ -377,9 +385,11 @@ static char *_zSFencedTokenAndUnfence(char *str, char *tkn, size_t size, const c
   return ret;
 }
 
+#ifndef __KERNEL__
 /* get a quoted string from file. */
 #define _zFString(fp,tkn,size) _zFFencedTokenAndUnfence( fp, tkn, size, '\"', '\"' )
 #define _zFQuote(fp,tkn,size)  _zFFencedTokenAndUnfence( fp, tkn, size, '\'', '\'' )
+#endif /* __KERNEL__ */
 
 /* get a quoted string from a vanilla string and return a pointer immediately after the string. */
 #define _zSString(str,tkn,size) _zSFencedTokenAndUnfence( str, tkn, size, '\"', '\"' )
@@ -400,7 +410,9 @@ void zSetTagIdent(char begin_ident, char end_ident){
 void zResetTagIdent(void){ zSetTagIdent( ZDEFAULT_TAG_BEGIN_IDENT, ZDEFAULT_TAG_END_IDENT ); }
 
 /* get a tagged token. */
+#ifndef __KERNEL__
 #define _zFTag(fp,tkn,size) _zFFencedToken( fp, tkn, size, zeda_tag_begin_ident, zeda_tag_end_ident )
+#endif /* __KERNEL__ */
 #define _zSTag(fp,tkn,size) _zSFencedToken( fp, tkn, size, zeda_tag_begin_ident, zeda_tag_end_ident )
 
 /* check if a string is a tag. */
@@ -424,6 +436,7 @@ void zSetKeyIdent(char ident){ zeda_key_ident = ident; }
 /* reset the key identifier. */
 void zResetKeyIdent(void){ zSetKeyIdent( ZDEFAULT_KEY_IDENT ); }
 
+#ifndef __KERNEL__
 /* check if the last token is a key. */
 bool zFPostCheckKey(FILE *fp)
 {
@@ -470,6 +483,7 @@ char *zFToken(FILE *fp, char *tkn, size_t size)
   tkn[i] = '\0';
   return tkn;
 }
+#endif /* __KERNEL__ */
 
 /* skim a token in a string. */
 char *zSTokenSkim(char *str, char *tkn, size_t size)
@@ -506,6 +520,7 @@ char *zSToken(char *str, char *tkn, size_t size)
   return tkn;
 }
 
+#ifndef __KERNEL__
 /* get a token that represents an integer number from file. */
 char *zFIntToken(FILE *fp, char *tkn, size_t size)
 {
@@ -598,6 +613,7 @@ char *zFNumToken(FILE *fp, char *tkn, size_t size)
  END:
   return tkn;
 }
+#endif /* __KERNEL__ */
 
 /* get a token that represents an integer number from string. */
 char *zSIntToken(char *str, char *tkn, size_t size)
@@ -670,6 +686,7 @@ char *zSNumToken(char *str, char *tkn, size_t size)
   return tkn;
 }
 
+#ifndef __KERNEL__
 /* get an integer value from file. */
 bool zFInt(FILE *fp, int *val)
 {
@@ -734,6 +751,7 @@ zUTFType zFCheckUTFBOM(FILE *fp)
   return result;
 }
 #undef _c_eq
+#endif /* __KERNEL__ */
 
 #ifndef __KERNEL__
 /* indent. */
@@ -751,28 +769,23 @@ void zIndent(int n)
 }
 #endif /* __KERNEL__ */
 
-/* generate a table for string search by Knuth-Morris-Pratt algorithm. */
-static int *_zStrSearchKMPTable(char *pat, int lp)
+#ifndef __KERNEL__
+/* generate a table for string search by Knuth-Morris-Pratt algorithm.
+ * table[i] is the length of the longest proper prefix of pat[0..i] that is also a suffix of it. */
+static int *_zStrSearchKMPTable(const char *pat, int lp)
 {
-  int i=2, j=0;
+  int i, k;
   int *table;
 
   if( !( table = zAlloc( int, lp ) ) ){
     ZALLOCERROR();
     return NULL;
   }
-  table[0] = -1;
-  if( lp == 1 ) return table;
-  table[1] = 0;
-  if( lp == 2 ) return table;
-  while( i < lp ){
-    if( pat[i-1] == pat[j] )
-      table[++i] = ++j + 1;
-    else
-    if( j > 0 )
-      j = table[j];
-    else
-      table[++i] = 0;
+  table[0] = 0;
+  for( k=0, i=1; i<lp; i++ ){
+    while( k > 0 && pat[i] != pat[k] ) k = table[k-1];
+    if( pat[i] == pat[k] ) k++;
+    table[i] = k;
   }
   return table;
 }
@@ -780,41 +793,40 @@ static int *_zStrSearchKMPTable(char *pat, int lp)
 /* search a string by Knuth-Morris-Pratt algorithm. */
 char *zStrSearchKMP(char *text, char *pat)
 {
-  int m=0, i=0, lt, lp;
+  int i, k, lp;
   int *table;
+  char *result = NULL;
 
-  lt = strlen( text );
-  lp = strlen( pat );
+  if( ( lp = strlen( pat ) ) == 0 ) return text;
   if( !( table = _zStrSearchKMPTable( pat, lp ) ) ) return NULL;
-  while( m + i < lt ){
-    if( pat[i] == text[m+i] ){
-      if( ++i == lp ) return text + m;
-    } else{
-      m = m + i - table[i];
-      if( i > 0 ) i = table[i];
+  for( k=0, i=0; text[i]; i++ ){
+    while( k > 0 && text[i] != pat[k] ) k = table[k-1];
+    if( text[i] == pat[k] && ++k == lp ){
+      result = text + i - lp + 1;
+      break;
     }
   }
-  return NULL;
+  _zFree( table );
+  return result;
 }
 
-/* search a string by Boyer-Moore algorithm. */
-char *zStrSearchBM(char *text, char *pat)
+/* search a string by Boyer-Moore-Horspool algorithm. */
+char *zStrSearchBMH(char *text, char *pat)
 {
-  int i, j, n, m;
-  ubyte skip[0x80];
+  const unsigned char *t = (const unsigned char *)text, *p = (const unsigned char *)pat;
+  size_t i, j, n, m;
+  size_t skip[0x100];
 
-  m = strlen( pat ) - 1;
-  memset( skip, m+1, 0x80 );
-  for( i=0; i<m; i++ )
-    skip[ (int)pat[i] ] = m - i;
-  n = strlen( text ) - m;
-  for( i=0; i<n; i+= skip[(int)text[i+m]] )
-    if( text[i+m] == pat[m] ){
-      for( j=m-1; j>=0; j-- )
-        if( text[i+j] != pat[j] ) break;
-      if( j < 0 ) return text + i;
+  if( ( m = strlen( pat ) ) == 0 ) return text;
+  if( ( n = strlen( text ) ) < m ) return NULL;
+  for( i=0; i<0x100; i++ ) skip[i] = m;
+  for( i=0; i<m-1; i++ ) skip[p[i]] = m - 1 - i;
+  for( i=0; i<=n-m; i+=skip[t[i+m-1]] )
+    if( t[i+m-1] == p[m-1] ){
+      for( j=m-1; j>0; j-- )
+        if( t[i+j-1] != p[j-1] ) break;
+      if( j == 0 ) return text + i;
     }
   return NULL;
 }
-
 #endif /* __KERNEL__ */

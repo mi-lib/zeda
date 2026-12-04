@@ -6,6 +6,8 @@
 
 #include <zeda/zeda_pathname.h>
 
+#ifndef __KERNEL__
+
 /* get suffix of a pathname. */
 char *zGetSuffix(const char *name)
 {
@@ -83,20 +85,26 @@ char *zCutSuffix(char *name)
 /* simplify a pathname. */
 char *zGetBasename(char *path, char *name, size_t size)
 {
-  char *cp;
+  char *cp, *sfx;
+  size_t len;
 
   if( !name ) return NULL;
   for( cp=path+strlen(path); cp>path; cp-- )
     if( *(cp-1) == '/' || *(cp-1) == '\\' ) break;
-  zStrCopy( name, cp, size );
-  zCutSuffix( name );
+  len = ( sfx = zGetSuffix( cp ) ) ? (size_t)( sfx - 1 - cp ) : strlen( cp );
+  if( len >= size ){
+    ZRUNERROR( ZEDA_ERR_TOOLONG_BASENAME, path );
+    return NULL;
+  }
+  memmove( name, cp, len );
+  name[len] = '\0';
   return name;
 }
 
 /* directly simplify a pathname. */
 char *zGetBasenameDRC(char *name)
 {
-  return zGetBasename( name, name, strlen(name) );
+  return zGetBasename( name, name, strlen(name)+1 );
 }
 
 /* get a directory name and a file name from a path. */
@@ -130,3 +138,5 @@ FILE *zOpenFile(const char filename[], const char *suffix, const char *mode)
   ZOPENERROR( fullname );
   return NULL;
 }
+
+#endif /* __KERNEL__ */

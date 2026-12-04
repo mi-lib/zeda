@@ -77,16 +77,18 @@ __ZEDA_EXPORT char *zReplaceSuffix(const char *org, const char *suffix, char *de
  */
 __ZEDA_EXPORT char *zCutSuffix(char *name);
 
-/*! \brief strip a directory from a filename.
+/*! \brief strip directories and a suffix from a filename.
  *
- * zGetBasename() acquires a filename from a path string \a path with any leading directory names removed,
- * and puts it where \a name points. ex. if \a path is "/home/user/dummy.suf", \a name will be "dummy.suf".
+ * zGetBasename() acquires a base name from a path string \a path with any leading directory names and the
+ * last suffix removed, and puts it where \a name points. \a size is the size of the buffer pointed by
+ * \a name. Both '/' and '\\' are accepted as delimiters of the path name.
+ * ex. "/home/user/dummy.suf" -> "dummy", "dir/a.r.zvs" -> "a.r", "C:\\user\\yeah" -> "yeah".
  *
- * zGetBasenameDRC() overrides a given string \a name by the stripped string.
+ * zGetBasenameDRC() overrides a given string \a name by the base name.
  * \return
  * zGetBasename() and zGetBasenameDRC() return a pointer \a name.
- * \note
- * Both '/' and '\\' are accepted as delimiters of the path name.
+ * If the base name does not fit in \a size bytes, zGetBasename() returns the null pointer without
+ * modifying \a name.
  */
 __ZEDA_EXPORT char *zGetBasename(char *path, char *name, size_t size);
 __ZEDA_EXPORT char *zGetBasenameDRC(char *name);

@@ -6,6 +6,8 @@
 
 #include <zeda/zeda_ztk.h>
 
+#ifndef __KERNEL__
+
 /* ********************************************************** */
 /* file stack.
  *//* ******************************************************* */
@@ -608,3 +610,5 @@ void ZTKPrpTagFPrint(FILE *fp, const void *obj, const ZTKPrp prp[], size_t prpnu
       }
     }
 }
+
+#endif /* __KERNEL__ */

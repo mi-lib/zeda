@@ -19,7 +19,7 @@ zIndex zIndexAlloc(int size)
   }
   zArrayAlloc( index, int, size );
   if( !zArrayBuf(index) ){
-    free( index );
+    _zFree( index );
     return NULL;
   }
   return index;
@@ -109,7 +109,7 @@ void zIndexFree(zIndex index)
 {
   if( index ){
     zArrayFree( index );
-    free( index );
+    _zFree( index );
   }
 }
 
@@ -240,6 +240,7 @@ void zIndexSort(zIndex index)
   zQuickSort( zIndexBufNC(index), zIndexSizeNC(index), sizeof(int), _zIndexSortCmp, NULL );
 }
 
+#ifndef __KERNEL__
 /* randomly shuffle components of an integer vector (Fisher-Yates' algorithm). */
 zIndex zIndexShuffle(zIndex index)
 {
@@ -249,6 +250,7 @@ zIndex zIndexShuffle(zIndex index)
     zIndexSwapNC( index, i, zRandI( 0, i ) );
   return index;
 }
+#endif /* __KERNEL__ */
 
 /* create an integer vector from a list of integers. */
 zIndex zIndexCreateFromList(zIntList *list)
