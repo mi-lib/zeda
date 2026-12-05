@@ -1,3 +1,4 @@
+2026.12.05. Modified zeda-makefile-gen and the makefile of tools to regenerate the configuration tools when libinfo, config or config.tools is updated. [tools]
 2026.12.05. Modified zeda-makefile-gen to generate dependency files of objects on header files. [tools]
 2026.12.05. Modified zeda-makefile-gen to generate the export header in a temporary file, and to replace the existing one only if they differ. [tools]
 2026.12.05. Added cpp to the makefile and the makefile of src to build the C++ library. Added CXXSTD to config.org. [makefile, src, config]

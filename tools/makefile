@@ -23,14 +23,17 @@ ifeq ($(shell uname -s),Linux)
 	LOCALRPATH=-Wl,--disable-new-dtags -Wl,-rpath,$(ROOTDIR)/lib
 endif
 
+# the configuration tools are regenerated when the version, the dependency or the configuration changes.
+CONFIGDEP=../libinfo ../config config.tools $(CONFIGGEN)
+
 #####################################################################
 all: $(CONFIGTOOL) $(LOCALCONFIGTOOL)
 
-$(CONFIGTOOL):
+$(CONFIGTOOL): $(CONFIGDEP)
 	@echo " GENERATE	" $@
 	-@rm -f $@
 	@./$(CONFIGGEN) -I "$(INCLUDE)" -L "$(LIB)" -D "$(DEF)" -l "$(LINK)" -lcpp "$(LINKCPP)" -v $(VERSION) > $@
-$(LOCALCONFIGTOOL):
+$(LOCALCONFIGTOOL): $(CONFIGDEP)
 	@echo " GENERATE	" $@
 	@mkdir -p $(LOCALDIR)
 	-@rm -f $@
