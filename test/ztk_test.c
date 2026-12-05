@@ -129,9 +129,8 @@ bool ztk_test_print_and_read(ztk_test_t *src, const char *expected)
 
   if( !( fp = fopen( ZTK_TEST_FILE, "w" ) ) ) return false;
   fprintf( fp, "[test]\n" );
-  ret = _ZTKPrpKeyFPrint( fp, src, __ztk_prp_test );
+  _ZTKPrpKeyFPrint( fp, src, __ztk_prp_test );
   fclose( fp );
-  if( !ret ) return false;
   if( !ztk_test_read_file( ZTK_TEST_FILE, buf, BUFSIZ ) ) return false;
   if( strcmp( buf, expected ) != 0 ) return false;
   /* if all keys are skipped, the tag is empty and nothing is read. */

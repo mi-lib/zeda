@@ -327,10 +327,10 @@ __ZEDA_EXPORT void *ZTKEvalKey(void *obj, void *arg, ZTK *ztk, const ZTKPrp prp[
  * A key is not printed out if the print-out function of the corresponding property returns false.
  * The print-out function is called twice for each key, firstly to check if it prints out the key.
  * Hence, it should have no side effect other than printing out to the given stream.
- * It returns false if it fails to check if each key is printed out. In that case, all keys are
- * printed out (the keys not to be printed out have no values, which are skipped when parsed).
+ * If it fails to check if each key is printed out, all keys are printed out (the keys not to be
+ * printed out have no values, which are skipped when parsed).
  */
-__ZEDA_EXPORT bool ZTKPrpKeyFPrint(FILE *fp, const void *obj, const ZTKPrp prp[], size_t prpnum);
+__ZEDA_EXPORT void ZTKPrpKeyFPrint(FILE *fp, const void *obj, const ZTKPrp prp[], size_t prpnum);
 #define _ZTKPrpKeyFPrint(fp,obj,prp) ZTKPrpKeyFPrint( fp, obj, prp, _ZTKPrpNum(prp) )
 
 /* evaluate a tag field of a ZTK format processor based on a ZTK property. */

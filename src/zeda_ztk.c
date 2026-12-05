@@ -538,7 +538,7 @@ void *ZTKEvalKey(void *obj, void *arg, ZTK *ztk, const ZTKPrp prp[], size_t prpn
 }
 
 /* print out a key field of a ZTK format processor based on a ZTK property. */
-bool ZTKPrpKeyFPrint(FILE *fp, const void *obj, const ZTKPrp prp[], size_t prpnum)
+void ZTKPrpKeyFPrint(FILE *fp, const void *obj, const ZTKPrp prp[], size_t prpnum)
 {
   uint i;
   int j;
@@ -546,7 +546,7 @@ bool ZTKPrpKeyFPrint(FILE *fp, const void *obj, const ZTKPrp prp[], size_t prpnu
 
   /* each print-out function is firstly applied to a null stream in order
    * to check if the key is to be printed out. If the null stream is
-   * unavailable, all keys are printed out, and false is returned.
+   * unavailable, all keys are printed out.
    * A key without value is skipped when parsed. */
   fp_null = zFileOpenNull();
   for( i=0; i<prpnum; i++ )
@@ -559,9 +559,7 @@ bool ZTKPrpKeyFPrint(FILE *fp, const void *obj, const ZTKPrp prp[], size_t prpnu
         fprintf( fp, "%s: ", prp[i].str );
         if( !prp[i]._fprint( fp, j, obj ) ) fprintf( fp, "\n" );
       }
-  if( !fp_null ) return false;
-  fclose( fp_null );
-  return true;
+  if( fp_null ) fclose( fp_null );
 }
 
 /* evaluate a tag field of a ZTK format processor based on a ZTK property. */

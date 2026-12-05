@@ -1,3 +1,4 @@
+2026.12.05. Changed the return type of ZTKPrpKeyFPrint back to void. [zeda_ztk]
 2026.12.03. Removed unnecessary __DEF_WINDLL and the shared data segment for DLLs on MS-Windows. [zeda_compat, zeda_misc]
 2026.12.03. Made zArrayRealloc, zArrayExpand, zArrayAdd, zArrayInsert, zArrayDelete and zArrayAppend available in the kernel space. [zeda_array]
 2026.12.03. Excluded binary file operations from the kernel space. [zeda_binfile]
