@@ -1,10 +1,12 @@
 MAKEFILEGEN=./tools/zeda-makefile-gen
 MAKEDEB=./tools/zeda-deb-gen
 
-.PHONY: doc test example
+.PHONY: cpp doc test example
 
 all:
 	@$(MAKEFILEGEN) | make -f -
+cpp:
+	@$(MAKEFILEGEN) | make -f - cpp
 test:
 	@$(MAKEFILEGEN) | make -f - test
 doc:

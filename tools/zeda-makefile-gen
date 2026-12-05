@@ -18,36 +18,38 @@ EOF
 output_export_header(){
     cat <<EOF
 include ../libinfo
-PROJNAME_UNDERSCORE=\$(shell echo \${PROJNAME} | sed 's/-/_/')
+PROJNAME_UNDERSCORE=\$(shell echo \${PROJNAME} | sed 's/-/_/g')
 EXPORT_HEADER=../include/\${PROJNAME_UNDERSCORE}/\${PROJNAME_UNDERSCORE}_export.h
-EXPORT_HEADER_EXIST=\$(shell test -e \${EXPORT_HEADER} || echo "n")
 PROJNAME_CAPITAL=\$(shell echo \${PROJNAME_UNDERSCORE} | tr 'a-z' 'A-Z')
+# the header is generated in a temporary file, which replaces the existing one only if
+# they differ, so that the timestamp of the header is kept and the objects depending on it
+# are not rebuilt unnecessarily.
+EXPORT_HEADER_TMP=\${EXPORT_HEADER}.tmp
 all:
-ifneq (\${EXPORT_HEADER_EXIST},n)
-	@echo "\${EXPORT_HEADER} already exists. Remove and regenerate it."
-	-@rm -f \${EXPORT_HEADER}
-endif
-	@touch \${EXPORT_HEADER}
-	@echo "/* \${EXPORT_HEADER} */" >> \${EXPORT_HEADER}
-	@echo "/* This file was automatically generated. */" >> \${EXPORT_HEADER}
-	@echo "/* `date` by `whoami` */" >> \${EXPORT_HEADER}
-	@echo "#ifndef __\${PROJNAME_CAPITAL}_EXPORT_H__" >> \${EXPORT_HEADER}
-	@echo "#define __\${PROJNAME_CAPITAL}_EXPORT_H__" >> \${EXPORT_HEADER}
-	@echo "#include <zeda/zeda_compat.h>" >> \${EXPORT_HEADER}
-	@echo "#if defined(__WINDOWS__) && !defined(__CYGWIN__)" >> \${EXPORT_HEADER}
-	@echo "# if defined(__\${PROJNAME_CAPITAL}_BUILD_DLL__)" >> \${EXPORT_HEADER}
-	@echo "#  define __\${PROJNAME_CAPITAL}_EXPORT extern __declspec(dllexport)" >> \${EXPORT_HEADER}
-	@echo "#  define __\${PROJNAME_CAPITAL}_CLASS_EXPORT  __declspec(dllexport)" >> \${EXPORT_HEADER}
-	@echo "# else" >> \${EXPORT_HEADER}
-	@echo "#  define __\${PROJNAME_CAPITAL}_EXPORT extern __declspec(dllimport)" >> \${EXPORT_HEADER}
-	@echo "#  define __\${PROJNAME_CAPITAL}_CLASS_EXPORT  __declspec(dllimport)" >> \${EXPORT_HEADER}
-	@echo "# endif" >> \${EXPORT_HEADER}
-	@echo "#else" >> \${EXPORT_HEADER}
-	@echo "# define __\${PROJNAME_CAPITAL}_EXPORT __EXPORT" >> \${EXPORT_HEADER}
-	@echo "# define __\${PROJNAME_CAPITAL}_CLASS_EXPORT"    >> \${EXPORT_HEADER}
-	@echo "#endif" >> \${EXPORT_HEADER}
-	@echo "#define __\${PROJNAME_CAPITAL}_VERSION" \"\${VERSION}\" >> \${EXPORT_HEADER}
-	@echo "#endif /* __\${PROJNAME_CAPITAL}_EXPORT_H__ */" >> \${EXPORT_HEADER}
+	@echo "/* \${EXPORT_HEADER} */" > \${EXPORT_HEADER_TMP}
+	@echo "/* This file was automatically generated. */" >> \${EXPORT_HEADER_TMP}
+	@echo "#ifndef __\${PROJNAME_CAPITAL}_EXPORT_H__" >> \${EXPORT_HEADER_TMP}
+	@echo "#define __\${PROJNAME_CAPITAL}_EXPORT_H__" >> \${EXPORT_HEADER_TMP}
+	@echo "#include <zeda/zeda_compat.h>" >> \${EXPORT_HEADER_TMP}
+	@echo "#if defined(__WINDOWS__) && !defined(__CYGWIN__)" >> \${EXPORT_HEADER_TMP}
+	@echo "# if defined(__\${PROJNAME_CAPITAL}_BUILD_DLL__)" >> \${EXPORT_HEADER_TMP}
+	@echo "#  define __\${PROJNAME_CAPITAL}_EXPORT extern __declspec(dllexport)" >> \${EXPORT_HEADER_TMP}
+	@echo "#  define __\${PROJNAME_CAPITAL}_CLASS_EXPORT  __declspec(dllexport)" >> \${EXPORT_HEADER_TMP}
+	@echo "# else" >> \${EXPORT_HEADER_TMP}
+	@echo "#  define __\${PROJNAME_CAPITAL}_EXPORT extern __declspec(dllimport)" >> \${EXPORT_HEADER_TMP}
+	@echo "#  define __\${PROJNAME_CAPITAL}_CLASS_EXPORT  __declspec(dllimport)" >> \${EXPORT_HEADER_TMP}
+	@echo "# endif" >> \${EXPORT_HEADER_TMP}
+	@echo "#else" >> \${EXPORT_HEADER_TMP}
+	@echo "# define __\${PROJNAME_CAPITAL}_EXPORT __EXPORT" >> \${EXPORT_HEADER_TMP}
+	@echo "# define __\${PROJNAME_CAPITAL}_CLASS_EXPORT"    >> \${EXPORT_HEADER_TMP}
+	@echo "#endif" >> \${EXPORT_HEADER_TMP}
+	@echo "#define __\${PROJNAME_CAPITAL}_VERSION" \"\${VERSION}\" >> \${EXPORT_HEADER_TMP}
+	@echo "#endif /* __\${PROJNAME_CAPITAL}_EXPORT_H__ */" >> \${EXPORT_HEADER_TMP}
+	@if cmp -s \${EXPORT_HEADER_TMP} \${EXPORT_HEADER}; then \\
+		rm -f \${EXPORT_HEADER_TMP}; \\
+	else \\
+		mv -f \${EXPORT_HEADER_TMP} \${EXPORT_HEADER}; echo " GENERATE	" \${EXPORT_HEADER}; \\
+	fi
 EOF
 }
 
@@ -55,62 +57,75 @@ output_make_lib(){
     cat << EOF
 include ../config
 include ../libinfo
-PROJNAME_UNDERSCORE=\$(shell echo \${PROJNAME} | sed 's/-/_/')
+PROJNAME_UNDERSCORE=\$(shell echo \${PROJNAME} | sed 's/-/_/g')
 
 ROOTDIR=..
 LIBDIR=\$(ROOTDIR)/lib
 INCLUDE=-I\$(ROOTDIR)/include
 
-CHKDEP=\`which zeda-chkdep\`
+CHKDEP=\$(shell which zeda-chkdep 2> /dev/null)
 ifneq (\$(CHKDEP),)
 	ifneq (\$(DEPENDENCY),)
-		INCLUDE+=\$(shell \$(CHKDEP) \$(DEPENDENCY) -l | sed 's/_/-/' | tr -s " " "\n" | xargs -I{} echo \\\`{}-config -I\\\` | xargs)
+		INCLUDE+=\$(shell \$(CHKDEP) \$(DEPENDENCY) -l | sed 's/_/-/g' | tr -s " " "\n" | xargs -I{} echo \\\`{}-config -I\\\` | xargs)
 	endif
 endif
 
 CC=gcc
+CXX=g++
 CFLAGS=-Wall -fPIC -fno-common -O3 \$(INCLUDE) -funroll-loops -D __\$(shell echo \${PROJNAME_UNDERSCORE} | tr 'a-z' 'A-Z')_BUILD_DLL__=1
 ifneq (\$(STD),)
-      CFLAGS+="-std=\$(STD)"
+      CSTDFLAGS=-std=\$(STD)
 endif
+ifeq (\$(CXXSTD),)
+      CXXSTD=c++17
+endif
+CXXSTDFLAGS=-std=\$(CXXSTD)
 
 ifneq (\$(DEBUG),)
       CFLAGS+=-g -pg
+      DEBUGMSG="	(debug mode enabled)"
 endif
 
-LD=\$(CC)
 LDFLAGS=-shared
+
+# dependency files (*.d, *.cpp.d) to track header files.
+DEPFLAGS=-MMD -MP
 
 include config.lib
 
-ifeq (\$(CC),g++)
-      DLIB=lib\$(PROJNAME)_cpp.so
-      CCCMD=" CXX	"
-else
-      DLIB=lib\$(PROJNAME).so
-      CCCMD=" CC	"
-endif
+# C++ objects are named *.cpp.o so that they coexist with C objects.
+DLIB=lib\$(PROJNAME).so
+DLIBCPP=lib\$(PROJNAME)_cpp.so
+OBJCPP=\$(OBJ:.o=.cpp.o)
 
 ifneq (\$(shell \$(CC) --version | grep darwin),)
-	LDFLAGS+="-install_name \$(PREFIX)/lib/\$(DLIB)"
+	INSTALLNAME=-install_name \$(PREFIX)/lib/
 endif
 
+.PHONY: all cpp clean
+
 all: \$(DLIB)
+cpp: \$(DLIBCPP)
 
 \$(DLIB): \$(OBJ)
 	@echo " LD	" \$^ "-o" \$@
-	@\$(LD) \$(LDFLAGS) -o \$@ \$^ > /dev/null
+	@\$(CC) \$(LDFLAGS) \$(if \$(INSTALLNAME),\$(INSTALLNAME)\$@) -o \$@ \$^ > /dev/null
 	-@mv \$@ \$(LIBDIR)
+\$(DLIBCPP): \$(OBJCPP)
+	@echo " LD	" \$^ "-o" \$@
+	@\$(CXX) \$(LDFLAGS) \$(if \$(INSTALLNAME),\$(INSTALLNAME)\$@) -o \$@ \$^ > /dev/null
+	-@mv \$@ \$(LIBDIR)
+%.cpp.o: %.c
+	@echo " CXX	" \$< \$(DEBUGMSG)
+	@\$(CXX) \$(CFLAGS) \$(CXXSTDFLAGS) \$(DEPFLAGS) -c \$< -o \$@ > /dev/null
 %.o: %.c
-ifneq (\$(DEBUG),)
-	@echo \$(CCCMD) \$< "	(debug mode enabled)"
-else
-	@echo \$(CCCMD) \$<
-endif
-	@\$(CC) \$(CFLAGS) -c \$< > /dev/null
+	@echo " CC	" \$< \$(DEBUGMSG)
+	@\$(CC) \$(CFLAGS) \$(CSTDFLAGS) \$(DEPFLAGS) -c \$< -o \$@ > /dev/null
 clean:
 	@echo " CLEAN"
-	-@rm -f *.o *~ \#* \$(DLIB)
+	-@rm -f *.o *.d *~ \#* \$(DLIB) \$(DLIBCPP)
+
+-include \$(OBJ:.o=.d) \$(OBJCPP:.o=.d)
 EOF
 }
 
@@ -118,7 +133,7 @@ output_make_tools(){
     cat << EOF
 include ../config
 include ../libinfo
-PROJNAME_HYPHEN=\$(shell echo \${PROJNAME} | sed 's/_/-/')
+PROJNAME_HYPHEN=\$(shell echo \${PROJNAME} | sed 's/_/-/g')
 
 BINDIR=\$(PREFIX)/bin
 
@@ -136,18 +151,33 @@ LINKCPP=-l\$(PROJNAME)_cpp
 
 include config.tools
 
-all: \$(CONFIGTOOL)
+# a configuration tool for examples to refer to the library and the headers in this source tree.
+ROOTDIR=\$(abspath \$(CURDIR)/..)
+LOCALDIR=local
+LOCALCONFIGTOOL=\$(LOCALDIR)/\$(CONFIGTOOL)
+ifeq (\$(shell uname -s),Linux)
+	LOCALRPATH=-Wl,--disable-new-dtags -Wl,-rpath,\$(ROOTDIR)/lib
+endif
+
+all: \$(CONFIGTOOL) \$(LOCALCONFIGTOOL)
 
 \$(CONFIGTOOL):
 	@echo " GENERATE	" \$@
 	-@rm -f \$@
 	@\$(CONFIGGEN) -I "\$(INCLUDE)" -L "\$(LIB)" -D "\$(DEF)" -l "\$(LINK)" -lcpp "\$(LINKCPP)" -v \$(VERSION) -dep \"\$(DEPENDENCY)\" > \$@
+\$(LOCALCONFIGTOOL):
+	@echo " GENERATE	" \$@
+	@mkdir -p \$(LOCALDIR)
+	-@rm -f \$@
+	@\$(CONFIGGEN) -I "-I\$(ROOTDIR)/include \$(INCLUDE)" -L "-L\$(ROOTDIR)/lib \$(LOCALRPATH) \$(LIB)" -D "\$(DEF)" -l "\$(LINK)" -lcpp "\$(LINKCPP)" -v \$(VERSION) -dep \"\$(DEPENDENCY)\" > \$@
+	@chmod 755 \$@
 install: \$(CONFIGTOOL)
 	@echo " INSTALL	" \$^
 	@\$(INSTALL) \$^ \$(BINDIR)
 clean:
 	@echo " CLEAN"
 	-@rm -f *.o *~ core \$(CONFIGTOOL)
+	-@rm -rf \$(LOCALDIR)
 uninstall:
 	@echo " UNINSTALL	" \$(CONFIGTOOL)
 	@cd \$(BINDIR); \$(UNINSTALL) \$(CONFIGTOOL)
@@ -159,7 +189,7 @@ output_make_app(){
 include ../config
 include ../libinfo
 include config.app
-PROJNAME_HYPHEN=\$(shell echo \${PROJNAME} | sed 's/_/-/')
+PROJNAME_HYPHEN=\$(shell echo \${PROJNAME} | sed 's/_/-/g')
 
 BINDIR=\$(PREFIX)/bin
 
@@ -172,10 +202,16 @@ LINKCPP=\`\$(CONFIGTOOL) -lcpp\` \$(APPLINKCPP)
 
 CC=gcc
 CXX=g++
-CFLAGS=$2 -Wall -O3 \`\$(CONFIGTOOL) --cflags\`
+# the library and the headers in this source tree precede the installed ones.
+# the library is looked up at run time in ../lib relative to the executable,
+# namely, the one in this source tree, or the installed one after installation.
+ifeq (\$(shell uname -s),Linux)
+	APPRPATH=-Wl,--disable-new-dtags -Wl,-rpath,'\$\$ORIGIN/../lib'
+endif
+CFLAGS=$2 -Wall -O3 -I../include -L../lib \$(APPRPATH) \`\$(CONFIGTOOL) --cflags\`
 TARGET=\$(shell ls *.c 2> /dev/null | xargs -I{} basename {} .c | xargs)
 
-CHKDEP=\`which zeda-chkdep\`
+CHKDEP=\$(shell which zeda-chkdep 2> /dev/null)
 
 all: dependency \$(TARGET)
 dependency:
@@ -212,7 +248,7 @@ output_make_default(){
 CONFIG:=\$(shell test -e config || cp config.org config; echo config)
 include \$(CONFIG)
 include libinfo
-PROJNAME_UNDERSCORE=\$(shell echo \${PROJNAME} | sed 's/-/_/')
+PROJNAME_UNDERSCORE=\$(shell echo \${PROJNAME} | sed 's/-/_/g')
 
 ROOTDIR:=.
 INCDIR:=\$(ROOTDIR)/include/\$(PROJNAME_UNDERSCORE)
@@ -224,11 +260,12 @@ DOCDIR:=\$(ROOTDIR)/doc
 TESTDIR:=\$(ROOTDIR)/test
 SAMPLEDIR:=\$(ROOTDIR)/example
 
-CHKDEP=\`which zeda-chkdep\`
+CHKDEP=\$(shell which zeda-chkdep 2> /dev/null)
 
-.PHONY: lib doc test example
+.PHONY: lib libcpp cpp doc test example
 
 all: lib devtools
+cpp: libcpp devtools
 lib:
 ifneq (\$(CHKDEP),)
 ifneq (\$(DEPENDENCY),)
@@ -236,14 +273,23 @@ ifneq (\$(DEPENDENCY),)
 endif
 endif
 	@cd \$(SRCDIR); make
+libcpp:
+ifneq (\$(CHKDEP),)
+ifneq (\$(DEPENDENCY),)
+	@\$(CHKDEP) \$(DEPENDENCY) || exit 1
+endif
+endif
+	@cd \$(SRCDIR); make cpp
 devtools:
 	@cd \$(TOOLDIR); make
-test:
-	@cd \$(TESTDIR); zeda-autotest
+test: devtools
+ifneq (\$(wildcard \$(TESTDIR)/makefile),)
+	@cd \$(TESTDIR); PATH=\$(abspath \$(TOOLDIR))/local:\$\$PATH zeda-autotest
+endif
 doc:
 	@cd \$(DOCDIR); make
-example:
-	@cd \$(SAMPLEDIR); ./makeall.sh
+example: devtools
+	@cd \$(SAMPLEDIR); PATH=\$(abspath \$(TOOLDIR))/local:\$\$PATH ./makeall.sh
 clean:
 	-@rm -f \$(ROOTDIR)/*~ \$(INCDIR)/*~
 	@cd \$(SRCDIR); make clean
@@ -252,6 +298,9 @@ clean:
 	@cd \$(APPDIR); make clean
 	@cd \$(DOCDIR); make clean
 	@cd \$(SAMPLEDIR); ./makeall.sh clean
+ifneq (\$(wildcard \$(TESTDIR)/makefile),)
+	@cd \$(TESTDIR); make clean
+endif
 install:
 	@echo " INSTALL	library"
 	-@install -m 755 \$(LIBDIR)/*.so \$(PREFIX)/lib/

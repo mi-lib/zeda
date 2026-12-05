@@ -1,9 +1,12 @@
 config
 include/*/*_export.h
+include/*/*_export.h.tmp
 src/*.o
+src/*.d
 lib/*
 !lib/.gitkeep
 tools/*-config
+tools/local/
 app/*
 !app/*.c
 !app/makefile

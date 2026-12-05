@@ -1,5 +1,6 @@
 PREFIX=${HOME}/usr
 STD=c89
+CXXSTD=c++17
 
 # XML parser (libxml2)
 CONFIG_USE_LIBXML=y
