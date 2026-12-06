@@ -143,8 +143,11 @@ UNINSTALL=rm -f
 CONFIGTOOL=\$(PROJNAME_HYPHEN)-config
 CONFIGGEN=\`which zeda-config-gen\`
 
-INCLUDE=
-LIB=
+# the configuration tool always tells its own directories; duplicates with those of the dependent
+# libraries are removed by the tool. the values in config.tools are passed to zeda-config-gen as they
+# are (in single quotes), so that the configuration tools of the dependent libraries are called at run time.
+INCLUDE=-I\$(PREFIX)/include
+LIB=-L\$(PREFIX)/lib
 DEF=
 LINK=-l\$(PROJNAME)
 LINKCPP=-l\$(PROJNAME)_cpp
@@ -167,12 +170,12 @@ all: \$(CONFIGTOOL) \$(LOCALCONFIGTOOL)
 \$(CONFIGTOOL): \$(CONFIGDEP)
 	@echo " GENERATE	" \$@
 	-@rm -f \$@
-	@\$(CONFIGGEN) -I "\$(INCLUDE)" -L "\$(LIB)" -D "\$(DEF)" -l "\$(LINK)" -lcpp "\$(LINKCPP)" -v \$(VERSION) -dep \"\$(DEPENDENCY)\" > \$@
+	@\$(CONFIGGEN) -I '\$(INCLUDE)' -L '\$(LIB)' -D '\$(DEF)' -l '\$(LINK)' -lcpp '\$(LINKCPP)' -v \$(VERSION) -dep \"\$(DEPENDENCY)\" > \$@
 \$(LOCALCONFIGTOOL): \$(CONFIGDEP)
 	@echo " GENERATE	" \$@
 	@mkdir -p \$(LOCALDIR)
 	-@rm -f \$@
-	@\$(CONFIGGEN) -I "-I\$(ROOTDIR)/include \$(INCLUDE)" -L "-L\$(ROOTDIR)/lib \$(LOCALRPATH) \$(LIB)" -D "\$(DEF)" -l "\$(LINK)" -lcpp "\$(LINKCPP)" -v \$(VERSION) -dep \"\$(DEPENDENCY)\" > \$@
+	@\$(CONFIGGEN) -I '-I\$(ROOTDIR)/include \$(INCLUDE)' -L '-L\$(ROOTDIR)/lib \$(LOCALRPATH) \$(LIB)' -D '\$(DEF)' -l '\$(LINK)' -lcpp '\$(LINKCPP)' -v \$(VERSION) -dep \"\$(DEPENDENCY)\" > \$@
 	@chmod 755 \$@
 install: \$(CONFIGTOOL)
 	@echo " INSTALL	" \$^

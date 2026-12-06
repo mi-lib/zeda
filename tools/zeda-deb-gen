@@ -55,6 +55,16 @@ for tool in tools/*; do
   *) install -m 755 ${tool} ${BINDIR} ;;
   esac
 done
+# the configuration tool is regenerated with PREFIX=/usr in the package (the one in tools/ refers to
+# the directories in PREFIX of config). the one in tools/ is not modified.
+MAKEFILEGEN=`which zeda-makefile-gen`
+DEBCONFIGTOOL=`pwd`/${BINDIR}/${PROJNAME}-config
+rm -f ${DEBCONFIGTOOL}
+( cd tools && ${MAKEFILEGEN} tools | make -s -f - PREFIX=/usr CONFIGTOOL=${DEBCONFIGTOOL} ${DEBCONFIGTOOL} > /dev/null ) && chmod 755 ${DEBCONFIGTOOL} || {
+  echo "failed to generate the configuration tool."
+  rm -rf ${DEBROOT}
+  exit 1
+}
 ls app/*.c 2> /dev/null | xargs -I{} basename {} .c | xargs -I{} install -m 755 app/{} ${BINDIR}
 
 cat << EOF > ${DEBDIR}/control

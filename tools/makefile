@@ -23,6 +23,8 @@ ifeq ($(shell uname -s),Linux)
 	LOCALRPATH=-Wl,--disable-new-dtags -Wl,-rpath,$(ROOTDIR)/lib
 endif
 
+# the values in config.tools are passed to zeda-config-gen as they are (in single quotes),
+# so that commands in them are executed when the configuration tools run.
 # the configuration tools are regenerated when the version, the dependency or the configuration changes.
 CONFIGDEP=../libinfo ../config config.tools $(CONFIGGEN)
 
@@ -32,12 +34,12 @@ all: $(CONFIGTOOL) $(LOCALCONFIGTOOL)
 $(CONFIGTOOL): $(CONFIGDEP)
 	@echo " GENERATE	" $@
 	-@rm -f $@
-	@./$(CONFIGGEN) -I "$(INCLUDE)" -L "$(LIB)" -D "$(DEF)" -l "$(LINK)" -lcpp "$(LINKCPP)" -v $(VERSION) > $@
+	@./$(CONFIGGEN) -I '$(INCLUDE)' -L '$(LIB)' -D '$(DEF)' -l '$(LINK)' -lcpp '$(LINKCPP)' -v $(VERSION) > $@
 $(LOCALCONFIGTOOL): $(CONFIGDEP)
 	@echo " GENERATE	" $@
 	@mkdir -p $(LOCALDIR)
 	-@rm -f $@
-	@./$(CONFIGGEN) -I "-I$(ROOTDIR)/include $(INCLUDE)" -L "-L$(ROOTDIR)/lib $(LOCALRPATH) $(LIB)" -D "$(DEF)" -l "$(LINK)" -lcpp "$(LINKCPP)" -v $(VERSION) > $@
+	@./$(CONFIGGEN) -I '-I$(ROOTDIR)/include $(INCLUDE)' -L '-L$(ROOTDIR)/lib $(LOCALRPATH) $(LIB)' -D '$(DEF)' -l '$(LINK)' -lcpp '$(LINKCPP)' -v $(VERSION) > $@
 	@chmod 755 $@
 install: $(TOOLS)
 	@echo " INSTALL	" $^
