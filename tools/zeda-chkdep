@@ -7,6 +7,21 @@ RETVAL=0
 
 liball=
 
+# return 0 if version $1 is not older than version $2 (major.minor.patch; a missing number is regarded as 0).
+version_ge(){
+  for i in 1 2 3; do
+    cur=`echo "$1" | cut -d. -f $i`
+    rqr=`echo "$2" | cut -d. -f $i`
+    [ "${cur}" = "$1" ] && [ $i -gt 1 ] && cur=
+    [ "${rqr}" = "$2" ] && [ $i -gt 1 ] && rqr=
+    cur=${cur:-0}
+    rqr=${rqr:-0}
+    [ ${cur} -gt ${rqr} ] && return 0
+    [ ${cur} -lt ${rqr} ] && return 1
+  done
+  return 0
+}
+
 while [ "${DEPLIST}" ]; do
   lib=${DEPLIST%%=*}
   DEPLIST=${DEPLIST#*=}
@@ -30,34 +45,18 @@ while [ "${DEPLIST}" ]; do
   fi
 
   rqrmsg="lib${lib}: required version ${rqrver} /"
-  if [ ! `which ${lib}-config` ]; then
-    echo ${rqrmsg} " not installed"
+  if [ -z "`which ${lib}-config 2> /dev/null`" ]; then
+    echo ${rqrmsg} "not installed"
+    RETVAL=1
     continue
   fi
   curver=`${lib}-config -v`
   msg="${rqrmsg} installed version ${curver}"
-
-  rqrvermjr=`echo ${rqrver} | cut -d. -f 1`
-  rqrvermdl=`echo ${rqrver} | cut -d. -f 2`
-  rqrvermnr=`echo ${rqrver} | cut -d. -f 3`
-  curvermjr=`echo ${curver} | cut -d. -f 1`
-  curvermdl=`echo ${curver} | cut -d. -f 2`
-  curvermnr=`echo ${curver} | cut -d. -f 3`
-  if [ ${curvermjr} -gt ${rqrvermjr} ]; then
+  if version_ge "${curver}" "${rqrver}"; then
     echo ${msg} ": OK"
   else
-    if [ ${curvermjr} -eq ${rqrvermjr} ]; then
-      if [ ${curvermdl} -gt ${rqrvermdl} ]; then
-        echo ${msg} ": OK"
-      else
-        if [ ${curvermdl} -eq ${rqrvermdl} -a ${curvermnr} -ge ${rqrvermnr} ]; then
-          echo ${msg} ": OK"
-        else
-          echo ${msg} ": need update"
-          RETVAL=1
-        fi
-      fi
-    fi
+    echo ${msg} ": need update"
+    RETVAL=1
   fi
 done
 

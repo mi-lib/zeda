@@ -9,10 +9,18 @@ if [ "${CHKDEP}" = "" ]; then
     exit 1
 fi
 
-DEPSTR=`grep DEPENDENCY config | sed 's/DEPENDENCY=//' | sed 's/\"//' | sed 's/\"//'`
-
-PROJNAME=`grep PROJNAME= config | sed 's/PROJNAME=//' | sed 's/_/-/g'`
-VERSION=`grep VERSION config | sed 's/VERSION=//'`-debian1
+# the project name, the version and the dependency are read from libinfo through make,
+# so that a dependency added conditionally on config is also taken into account.
+libinfo_var(){
+  printf -- '-include config\ninclude libinfo\nprint:\n\t@echo $(%s)\n' "$1" | make -s -f - print
+}
+if [ ! -e libinfo ]; then
+  echo "libinfo not found."
+  exit 1
+fi
+DEPSTR=`libinfo_var DEPENDENCY`
+PROJNAME=`libinfo_var PROJNAME | sed 's/_/-/g'`
+VERSION=`libinfo_var VERSION`-debian1
 USERNAME=`git config --list | grep user.name | sed 's/user.name=//'`
 USEREMAIL=`git config --list | grep user.email | sed 's/user.email=//'`
 DESCRIPTION=`head -n 1 README.md`
@@ -40,7 +48,13 @@ ${MAKEDIR} ${DOCDIR}
 
 cp -r lib/*.so ${LIBDIR}
 cp -r include/* ${INCLUDEDIR}
-install -m 755 tools/* ${BINDIR}; rm ${BINDIR}/makefile ${BINDIR}/config.tools
+for tool in tools/*; do
+  [ -f "${tool}" ] || continue # skip directories such as tools/local
+  case `basename ${tool}` in
+  makefile|config.tools) ;;
+  *) install -m 755 ${tool} ${BINDIR} ;;
+  esac
+done
 ls app/*.c 2> /dev/null | xargs -I{} basename {} .c | xargs -I{} install -m 755 app/{} ${BINDIR}
 
 cat << EOF > ${DEBDIR}/control
@@ -56,7 +70,14 @@ Description: ${DESCRIPTION}
 EOF
 
 git log --pretty="${PROJNAME} %n%n  * %s%n%N%n -- %cn <%ce> %cd%n" --decorate-refs=tag |gzip > ${DOCDIR}/ChangeLog.gz
-cp COPYING ${DOCDIR}
+# the license is installed as copyright as the Debian policy requires.
+if [ -e LICENSE ]; then
+  cp LICENSE ${DOCDIR}/copyright
+elif [ -e COPYING ]; then
+  cp COPYING ${DOCDIR}/copyright
+else
+  echo "warning: neither LICENSE nor COPYING found."
+fi
 
 fakeroot dpkg-deb --build ${DEBROOT} .
 

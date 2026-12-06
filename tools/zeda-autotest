@@ -22,13 +22,13 @@ test_one(){
 }
 
 test_all(){
-    TEST=`ls *test.c`
+    TEST=`ls *test.c 2> /dev/null`
     for testfile in $TEST
     do
 	testcase=`basename ${testfile} .c`
 	test_one
     done
-    TEST=`ls *test.cpp`
+    TEST=`ls *test.cpp 2> /dev/null`
     for testfile in $TEST
     do
 	testcase=`basename ${testfile} .cpp`
@@ -53,11 +53,13 @@ make clean
 
 if [ ${RESULT} = "success" ]; then
     rm -f ${LOG}
-    echo "\e[32mAll tests were cleared.\e[m"
+    printf '\033[32mAll tests were cleared.\033[m\n'
+    RETVAL=0
 else
-    echo "\e[31mSome of the tests failed.\e[m See" ${LOG}"."
+    printf '\033[31mSome of the tests failed.\033[m See %s.\n' ${LOG}
+    RETVAL=1
 fi
 
 echo "Done."
 
-exit 0
+exit ${RETVAL}

@@ -1,3 +1,8 @@
+2026.12.06. Modified zeda-autotest to return 1 if any test fails, to print colored messages by printf, and not to complain about absence of C or C++ tests. [tools]
+2026.12.06. Modified zeda-deb-gen to install the license (LICENSE, or COPYING if absent) as copyright. [tools]
+2026.12.06. Fixed zeda-deb-gen not to install temporal directories such as tools/local. [tools]
+2026.12.06. Fixed zeda-deb-gen to read the project name, the version and the dependency not from config but from libinfo. [tools]
+2026.12.06. Fixed zeda-chkdep to fail if a required library is not installed or its required major version is newer than the installed one. [tools]
 2026.12.05. Modified zeda-makefile-gen and the makefile of tools to regenerate the configuration tools when libinfo, config or config.tools is updated. [tools]
 2026.12.05. Modified zeda-makefile-gen to generate dependency files of objects on header files. [tools]
 2026.12.05. Modified zeda-makefile-gen to generate the export header in a temporary file, and to replace the existing one only if they differ. [tools]
