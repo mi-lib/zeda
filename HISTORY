@@ -1,3 +1,5 @@
+2026.12.08. Added tests of fread_ubyte, fread_uword, fread_udword, their reverse versions and the writers for values. [binfile_test]
+2026.12.08. Added fread_ubyte, fwrite_ubyte, fread_uword, fread_uword_rev, fwrite_uword, fwrite_uword_rev, fread_udword, fread_udword_rev, fwrite_udword and fwrite_udword_rev to read and write unsigned values. [zeda_binfile]
 2026.12.08. Changed fread_byte, fread_word, fread_word_rev, fread_dword, fread_dword_rev, fread_float, fread_float_rev, fread_double and fread_double_rev to store the value read to a given pointer and return the number of values read. [zeda_binfile]
 2026.12.08. Changed zBinFileByteFRead, zBinFileIntFRead, zBinFileLongFRead, zBinFileFloatFRead and zBinFileDoubleFRead to store the value read to a given pointer and return the number of values read. [zeda_binfile]
 2026.12.08. Added tests of reading files written byte by byte in little and big endians, of the version in the header, of reading and writing arrays, and of failures of reading values one by one by fread_* and zBinFile. [binfile_test]

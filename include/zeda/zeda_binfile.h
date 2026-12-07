@@ -19,7 +19,7 @@ __BEGIN_DECLS
 /*! \brief endian-conversion-friendly I/O functions.
  *
  * fread_<type>() and fwrite_<type>() read and write a value of <type> from and to a file \a fp as it is,
- * where <type> is int8, int16, int32, int64, byte, word, dword, float or double.
+ * where <type> is int8, int16, int32, int64, byte, word, dword, ubyte, uword, udword, float or double.
  * fread_<type>_rev() and fwrite_<type>_rev() read and write a value with the byte order reversed.
  * The readers store the value read to \a val, which is not modified if they fail.
  * \return
@@ -74,6 +74,19 @@ __ZEDA_EXPORT ZEDA_BINFILE_DEF_FREAD_TYPE_PROTOTYPE(      dword );
 __ZEDA_EXPORT ZEDA_BINFILE_DEF_FREAD_REV_TYPE_PROTOTYPE(  dword );
 __ZEDA_EXPORT ZEDA_BINFILE_DEF_FWRITE_TYPE_PROTOTYPE(     dword );
 __ZEDA_EXPORT ZEDA_BINFILE_DEF_FWRITE_REV_TYPE_PROTOTYPE( dword );
+
+__ZEDA_EXPORT ZEDA_BINFILE_DEF_FREAD_TYPE_PROTOTYPE(      ubyte );
+__ZEDA_EXPORT ZEDA_BINFILE_DEF_FWRITE_TYPE_PROTOTYPE(     ubyte );
+
+__ZEDA_EXPORT ZEDA_BINFILE_DEF_FREAD_TYPE_PROTOTYPE(      uword );
+__ZEDA_EXPORT ZEDA_BINFILE_DEF_FREAD_REV_TYPE_PROTOTYPE(  uword );
+__ZEDA_EXPORT ZEDA_BINFILE_DEF_FWRITE_TYPE_PROTOTYPE(     uword );
+__ZEDA_EXPORT ZEDA_BINFILE_DEF_FWRITE_REV_TYPE_PROTOTYPE( uword );
+
+__ZEDA_EXPORT ZEDA_BINFILE_DEF_FREAD_TYPE_PROTOTYPE(      udword );
+__ZEDA_EXPORT ZEDA_BINFILE_DEF_FREAD_REV_TYPE_PROTOTYPE(  udword );
+__ZEDA_EXPORT ZEDA_BINFILE_DEF_FWRITE_TYPE_PROTOTYPE(     udword );
+__ZEDA_EXPORT ZEDA_BINFILE_DEF_FWRITE_REV_TYPE_PROTOTYPE( udword );
 
 __ZEDA_EXPORT ZEDA_BINFILE_DEF_FREAD_TYPE_PROTOTYPE(      float );
 __ZEDA_EXPORT ZEDA_BINFILE_DEF_FREAD_REV_TYPE_PROTOTYPE(  float );

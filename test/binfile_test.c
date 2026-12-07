@@ -169,6 +169,80 @@ void read_failure_test(void)
   zAssert( fread_<type> (failure), result );
 }
 
+void read_write_unsigned_test(void)
+{
+  FILE *fp;
+  ubyte ub[] = { 0xff, 0x80, 0x7f, 0x00, 0x12 };
+  uword uw[] = { 0xffff, 0x8000, 0x7fff, 0x0000, 0x1234 };
+  udword ud[] = { 0xffffffff, 0x80000000, 0x7fffffff, 0x00000000, 0x12345678 };
+  ubyte ub_out;
+  uword uw_out;
+  udword ud_out;
+  /* byte sequences of uw[4] and ud[4] in the file in the order of the architecture and in the reverse order */
+  uint8_t seq_uw[2], seq_uw_rev[2] = { 0x34, 0x12 };
+  uint8_t seq_ud[4], seq_ud_rev[4] = { 0x78, 0x56, 0x34, 0x12 };
+  uint8_t buf[4];
+  int i, n = sizeof(ub) / sizeof(ubyte);
+  bool result = true, result_rev = true;
+
+  if( endian_check() == Z_ENDIAN_BIG ){
+    seq_uw[0] = 0x12; seq_uw[1] = 0x34;
+    seq_ud[0] = 0x12; seq_ud[1] = 0x34; seq_ud[2] = 0x56; seq_ud[3] = 0x78;
+  } else{
+    memcpy( seq_uw, seq_uw_rev, 2 );
+    memcpy( seq_ud, seq_ud_rev, 4 );
+    seq_uw_rev[0] = 0x12; seq_uw_rev[1] = 0x34;
+    seq_ud_rev[0] = 0x12; seq_ud_rev[1] = 0x34; seq_ud_rev[2] = 0x56; seq_ud_rev[3] = 0x78;
+  }
+  /* in the order of the architecture */
+  if( !( fp = fopen( FILENAME, "wb" ) ) ){
+    ZOPENERROR( FILENAME );
+    abort();
+  }
+  for( i=0; i<n; i++ ) if( fwrite_ubyte( fp, ub[i] ) != 1 ) result = false;
+  for( i=0; i<n; i++ ) if( fwrite_uword( fp, uw[i] ) != 1 ) result = false;
+  for( i=0; i<n; i++ ) if( fwrite_udword( fp, ud[i] ) != 1 ) result = false;
+  fclose( fp );
+  if( !( fp = fopen( FILENAME, "rb" ) ) ){
+    ZOPENERROR( FILENAME );
+    abort();
+  }
+  for( i=0; i<n; i++ ) if( fread_ubyte( fp, &ub_out ) != 1 || ub_out != ub[i] ) result = false;
+  for( i=0; i<n; i++ ) if( fread_uword( fp, &uw_out ) != 1 || uw_out != uw[i] ) result = false;
+  for( i=0; i<n; i++ ) if( fread_udword( fp, &ud_out ) != 1 || ud_out != ud[i] ) result = false;
+  if( fread_ubyte( fp, &ub_out ) != 0 || fread_uword( fp, &uw_out ) != 0 || fread_udword( fp, &ud_out ) != 0 ) result = false;
+  /* byte sequences in the file */
+  fseek( fp, n + sizeof(uword) * ( n - 1 ), SEEK_SET );
+  if( fread( buf, 1, 2, fp ) != 2 || memcmp( buf, seq_uw, 2 ) != 0 ) result = false;
+  fseek( fp, n + sizeof(uword) * n + sizeof(udword) * ( n - 1 ), SEEK_SET );
+  if( fread( buf, 1, 4, fp ) != 4 || memcmp( buf, seq_ud, 4 ) != 0 ) result = false;
+  fclose( fp );
+  /* in the reverse order */
+  if( !( fp = fopen( FILENAME, "wb" ) ) ){
+    ZOPENERROR( FILENAME );
+    abort();
+  }
+  for( i=0; i<n; i++ ) if( fwrite_uword_rev( fp, uw[i] ) != 1 ) result_rev = false;
+  for( i=0; i<n; i++ ) if( fwrite_udword_rev( fp, ud[i] ) != 1 ) result_rev = false;
+  fclose( fp );
+  if( !( fp = fopen( FILENAME, "rb" ) ) ){
+    ZOPENERROR( FILENAME );
+    abort();
+  }
+  for( i=0; i<n; i++ ) if( fread_uword_rev( fp, &uw_out ) != 1 || uw_out != uw[i] ) result_rev = false;
+  for( i=0; i<n; i++ ) if( fread_udword_rev( fp, &ud_out ) != 1 || ud_out != ud[i] ) result_rev = false;
+  if( fread_uword_rev( fp, &uw_out ) != 0 || fread_udword_rev( fp, &ud_out ) != 0 ) result_rev = false;
+  fseek( fp, sizeof(uword) * ( n - 1 ), SEEK_SET );
+  if( fread( buf, 1, 2, fp ) != 2 || memcmp( buf, seq_uw_rev, 2 ) != 0 ) result_rev = false;
+  fseek( fp, sizeof(uword) * n + sizeof(udword) * ( n - 1 ), SEEK_SET );
+  if( fread( buf, 1, 4, fp ) != 4 || memcmp( buf, seq_ud_rev, 4 ) != 0 ) result_rev = false;
+  fclose( fp );
+
+  unlink( FILENAME );
+  zAssert( fread_ubyte + fread_uword + fread_udword + fwrite_ubyte + fwrite_uword + fwrite_udword, result );
+  zAssert( fread_uword_rev + fread_udword_rev + fwrite_uword_rev + fwrite_udword_rev, result_rev );
+}
+
 void assert_read_write_float_double(void)
 {
   zRandInit();
@@ -177,6 +251,7 @@ void assert_read_write_float_double(void)
   read_write_double_test();
   read_write_rev_double_test();
   read_failure_test();
+  read_write_unsigned_test();
 }
 
 #define TEST_ZBD_FILE "test.zbd"
