@@ -54,26 +54,35 @@ ZEDA_BINFILE_DEF_FREAD_REV(  64 )
 ZEDA_BINFILE_DEF_FWRITE(     64 )
 ZEDA_BINFILE_DEF_FWRITE_REV( 64 )
 
+/* (the bit patterns are copied by memcpy() in order not to access a value through a pointer to another type.) */
 #define ZEDA_BINFILE_DEF_FREAD_TYPE( type, bit ) \
 ZEDA_BINFILE_DEF_FREAD_TYPE_PROTOTYPE( type ){\
-  type val;\
-  return fread_int##bit( fp, (int##bit##_t *)&val ) > 0 ? val : 0;\
+  int##bit##_t __tmp;\
+  if( fread_int##bit( fp, &__tmp ) < 1 ) return 0;\
+  memcpy( val, &__tmp, sizeof(type) );\
+  return 1;\
 }
 
 #define ZEDA_BINFILE_DEF_FREAD_REV_TYPE( type, bit ) \
 ZEDA_BINFILE_DEF_FREAD_REV_TYPE_PROTOTYPE( type ){\
-  type val;\
-  return fread_int##bit##_rev( fp, (int##bit##_t *)&val ) > 0 ? val : 0;\
+  int##bit##_t __tmp;\
+  if( fread_int##bit##_rev( fp, &__tmp ) < 1 ) return 0;\
+  memcpy( val, &__tmp, sizeof(type) );\
+  return 1;\
 }
 
 #define ZEDA_BINFILE_DEF_FWRITE_TYPE( type, bit ) \
 ZEDA_BINFILE_DEF_FWRITE_TYPE_PROTOTYPE( type ){\
-  return fwrite_int##bit( fp, (int##bit##_t *)&val );\
+  int##bit##_t __tmp;\
+  memcpy( &__tmp, &val, sizeof(type) );\
+  return fwrite_int##bit( fp, &__tmp );\
 }
 
 #define ZEDA_BINFILE_DEF_FWRITE_REV_TYPE( type, bit ) \
 ZEDA_BINFILE_DEF_FWRITE_REV_TYPE_PROTOTYPE( type ){\
-  return fwrite_int##bit##_rev( fp, (int##bit##_t *)&val );\
+  int##bit##_t __tmp;\
+  memcpy( &__tmp, &val, sizeof(type) );\
+  return fwrite_int##bit##_rev( fp, &__tmp );\
 }
 
 ZEDA_BINFILE_DEF_FREAD_TYPE(      byte, 8 )
@@ -102,9 +111,11 @@ ZEDA_BINFILE_DEF_FWRITE_REV_TYPE( double, 64 )
 /* binary-file manipulator */
 
 #define ZBINFILE_DEF_INT_FREAD( bit, type ) \
-static type _zBinFile_##type##_fread##bit(zBinFile *bf){\
-  int##bit##_t val;\
-  return bf->_fread_int##bit( bf->_fp, &val ) > 0 ? val : 0;\
+static size_t _zBinFile_##type##_fread##bit(zBinFile *bf, type *val){\
+  int##bit##_t __tmp;\
+  if( bf->_fread_int##bit( bf->_fp, &__tmp ) < 1 ) return 0;\
+  *val = __tmp;\
+  return 1;\
 }
 
 #define ZBINFILE_DEF_INT_FWRITE( bit, type ) \
@@ -128,14 +139,10 @@ ZBINFILE_DEF_INT_FWRITE( 32, long )
 ZBINFILE_DEF_INT_FREAD(  64, long )
 ZBINFILE_DEF_INT_FWRITE( 64, long )
 
-byte zBinFileByteFRead(zBinFile *bf){ return fread_byte( bf->_fp ); }
+size_t zBinFileByteFRead(zBinFile *bf, byte *val){ return fread( val, sizeof(byte), 1, bf->_fp ); }
 size_t zBinFileByteFWrite(zBinFile *bf, byte val){ return fwrite_byte( bf->_fp, val ); }
 
-static bool _zBinFileEndianIsSame(zBinFile *bf);;
-
-static size_t _zBinFileEndianCheckerFWrite(zBinFile *bf);
-
-bool zBinFileOpen(zBinFile *bf, char filename[], const char *mode)
+bool zBinFileOpen(zBinFile *bf, const char *filename, const char *mode)
 {
   if( !( bf->_fp = fopen( filename, mode ) ) ){
     ZOPENERROR( filename );
@@ -146,49 +153,75 @@ bool zBinFileOpen(zBinFile *bf, char filename[], const char *mode)
 
 int zBinFileClose(zBinFile *bf)
 {
-  if( bf->_fp ) return fclose( bf->_fp );
-  return EOF;
+  int ret;
+
+  if( !bf->_fp ) return EOF;
+  ret = fclose( bf->_fp );
+  bf->_fp = NULL;
+  return ret;
 }
 
-bool _zBinFileEndianIsSame(zBinFile *bf)
+/* check if the endian type of a file is the same with that of the current architecture. */
+static bool _zBinFileEndianIsSame(zBinFile *bf)
 {
   return bf->_endian_type == endian_check() ? true : false;
 }
 
+/* byte sequence of the endian checker in a file of the specified endian type. */
+/* (a little-endian file has aa bb cc dd, and a big-endian file has dd cc bb aa, which are compared
+ * byte by byte in order not to depend on the endian type of the current architecture.) */
+#define ZBINFILE_ENDIAN_CHECKER_SIZE 4
+static bool _zBinFileEndianChecker(int16_t endian_type, uint8_t checker[ZBINFILE_ENDIAN_CHECKER_SIZE])
+{
+  int i;
+
+  switch( endian_type ){
+  case Z_ENDIAN_LITTLE:
+    for( i=0; i<ZBINFILE_ENDIAN_CHECKER_SIZE; i++ )
+      checker[i] = ( ZBINFILE_ENDIAN_CHECKER >> ( 8 * ( ZBINFILE_ENDIAN_CHECKER_SIZE - 1 - i ) ) ) & 0xff;
+    return true;
+  case Z_ENDIAN_BIG:
+    for( i=0; i<ZBINFILE_ENDIAN_CHECKER_SIZE; i++ )
+      checker[i] = ( ZBINFILE_ENDIAN_CHECKER >> ( 8 * i ) ) & 0xff;
+    return true;
+  default: ;
+  }
+  return false;
+}
+
+/* identify the endian type of a file from the endian checker. */
+static int16_t _zBinFileEndianIdent(uint8_t checker[ZBINFILE_ENDIAN_CHECKER_SIZE])
+{
+  uint8_t checker_ref[ZBINFILE_ENDIAN_CHECKER_SIZE];
+
+  _zBinFileEndianChecker( Z_ENDIAN_LITTLE, checker_ref );
+  if( memcmp( checker, checker_ref, ZBINFILE_ENDIAN_CHECKER_SIZE ) == 0 ) return Z_ENDIAN_LITTLE;
+  _zBinFileEndianChecker( Z_ENDIAN_BIG, checker_ref );
+  if( memcmp( checker, checker_ref, ZBINFILE_ENDIAN_CHECKER_SIZE ) == 0 ) return Z_ENDIAN_BIG;
+  return Z_ENDIAN_UNKNOWN; /* middle endian not supported. */
+}
+
 bool zBinFileHeaderFRead(zBinFile *bf)
 {
-  char id[BUFSIZ];
-  int id_len;
-  int16_t version;
-  union{
-    uint8_t byte[4];
-    uint32_t val;
-  } endian_checker;
+  char id[sizeof(ZBINFILE_ID)];
+  size_t id_len;
+  uint8_t checker[ZBINFILE_ENDIAN_CHECKER_SIZE];
   bool ret = true;
 
   /* check if the file is ZBD */
   id_len = strlen( ZBINFILE_ID );
-  if( fread( id, sizeof(char), id_len, bf->_fp ) < 1 ) return false;
-  if( strncmp( id, ZBINFILE_ID, id_len ) != 0 ){
+  if( fread( id, sizeof(char), id_len, bf->_fp ) < id_len ||
+      strncmp( id, ZBINFILE_ID, id_len ) != 0 ){
     ZRUNERROR( ZEDA_ERR_NOT_ZBD );
     return false;
   }
   /* check endian */
-  if( ( endian_checker.byte[0] = zBinFileByteFRead( bf ) ) == 0 ||
-      ( endian_checker.byte[1] = zBinFileByteFRead( bf ) ) == 0 ||
-      ( endian_checker.byte[2] = zBinFileByteFRead( bf ) ) == 0 ||
-      ( endian_checker.byte[3] = zBinFileByteFRead( bf ) ) == 0 ){
+  if( fread( checker, sizeof(uint8_t), ZBINFILE_ENDIAN_CHECKER_SIZE, bf->_fp ) < ZBINFILE_ENDIAN_CHECKER_SIZE ){
     ZRUNERROR( ZEDA_ERR_ENDIAN_CHK_NOT_FOUND );
     return false;
   }
-  if( endian_checker.val == ZBINFILE_ENDIAN_CHECKER ){
-    bf->_endian_type = Z_ENDIAN_BIG;
-  } else
-  if( endian_checker.val == endian_reverse32( ZBINFILE_ENDIAN_CHECKER ) ){
-    bf->_endian_type = Z_ENDIAN_LITTLE;
-  } else{
+  if( ( bf->_endian_type = _zBinFileEndianIdent( checker ) ) == Z_ENDIAN_UNKNOWN ){
     ZRUNWARN( ZEDA_WARN_ENDIAN_NOT_SUPPORTED );
-    bf->_endian_type = Z_ENDIAN_UNKNOWN; /* middle endian not supported. */
     return false;
   }
   if( _zBinFileEndianIsSame( bf ) ){
@@ -201,7 +234,7 @@ bool zBinFileHeaderFRead(zBinFile *bf)
     bf->_fread_int64 = fread_int64_rev;
   }
   /* read version and byte sizes of some types */
-  if( bf->_fread_int16( bf->_fp, &version ) < 1 ){
+  if( bf->_fread_int16( bf->_fp, &bf->version ) < 1 ){
     ZRUNERROR( ZEDA_ERR_VERSION_NOT_FOUND );
     return false;
   }
@@ -248,38 +281,18 @@ void zBinFileInfoSetThis(zBinFile *bf)
   zBinFileInfoSet( bf, ZBINFILE_CURRENT_VERSION, endian_check(), sizeof(int), sizeof(long) );
 }
 
-size_t _zBinFileEndianCheckerFWrite(zBinFile *bf)
-{
-  size_t size = 0;
-
-  switch( bf->_endian_type ){
-  case Z_ENDIAN_BIG:
-    size += zBinFileByteFWrite( bf, ( ZBINFILE_ENDIAN_CHECKER & 0x000000ff ) >>  0 );
-    size += zBinFileByteFWrite( bf, ( ZBINFILE_ENDIAN_CHECKER & 0x0000ff00 ) >>  8 );
-    size += zBinFileByteFWrite( bf, ( ZBINFILE_ENDIAN_CHECKER & 0x00ff0000 ) >> 16 );
-    size += zBinFileByteFWrite( bf, ( ZBINFILE_ENDIAN_CHECKER & 0xff000000 ) >> 24 );
-    break;
-  case Z_ENDIAN_LITTLE:
-    size += zBinFileByteFWrite( bf, ( ZBINFILE_ENDIAN_CHECKER & 0xff000000 ) >> 24 );
-    size += zBinFileByteFWrite( bf, ( ZBINFILE_ENDIAN_CHECKER & 0x00ff0000 ) >> 16 );
-    size += zBinFileByteFWrite( bf, ( ZBINFILE_ENDIAN_CHECKER & 0x0000ff00 ) >>  8 );
-    size += zBinFileByteFWrite( bf, ( ZBINFILE_ENDIAN_CHECKER & 0x000000ff ) >>  0 );
-    break;
-  case Z_ENDIAN_UNKNOWN:
-  default:
-    ZRUNWARN( ZEDA_WARN_ENDIAN_NOT_SUPPORTED );
-    return 0;
-  }
-  return size;
-}
-
 size_t zBinFileHeaderFWrite(zBinFile *bf)
 {
+  uint8_t checker[ZBINFILE_ENDIAN_CHECKER_SIZE];
   size_t header_size = 0;
   bool ret = true;
 
+  if( !_zBinFileEndianChecker( bf->_endian_type, checker ) ){
+    ZRUNWARN( ZEDA_WARN_ENDIAN_NOT_SUPPORTED );
+    return 0;
+  }
   header_size += fwrite( ZBINFILE_ID, sizeof(char), strlen(ZBINFILE_ID), bf->_fp );
-  header_size += _zBinFileEndianCheckerFWrite( bf );
+  header_size += fwrite( checker, sizeof(uint8_t), ZBINFILE_ENDIAN_CHECKER_SIZE, bf->_fp );
   if( _zBinFileEndianIsSame( bf ) ){
     bf->_fwrite_int16 = fwrite_int16;
     bf->_fwrite_int32 = fwrite_int32;
@@ -289,10 +302,11 @@ size_t zBinFileHeaderFWrite(zBinFile *bf)
     bf->_fwrite_int32 = fwrite_int32_rev;
     bf->_fwrite_int64 = fwrite_int64_rev;
   }
-  header_size += bf->_fwrite_int16( bf->_fp, &bf->version );
-  header_size += bf->_fwrite_int16( bf->_fp, &bf->_size_int );
-  header_size += bf->_fwrite_int16( bf->_fp, &bf->_size_long );
-  /* ssign writers of int and long */
+  header_size += bf->_fwrite_int16( bf->_fp, &bf->version ) * sizeof(int16_t);
+  header_size += bf->_fwrite_int16( bf->_fp, &bf->_size_int ) * sizeof(int16_t);
+  header_size += bf->_fwrite_int16( bf->_fp, &bf->_size_long ) * sizeof(int16_t);
+  if( header_size < strlen(ZBINFILE_ID) + ZBINFILE_ENDIAN_CHECKER_SIZE + sizeof(int16_t) * 3 ) return 0;
+  /* assign writers of int and long */
   switch( bf->_size_int ){
   case 2: bf->_fwrite_int = _zBinFile_int_fwrite16; break;
   case 4: bf->_fwrite_int = _zBinFile_int_fwrite32; break;
@@ -316,22 +330,114 @@ size_t zBinFileHeaderFWrite(zBinFile *bf)
 
 /* readers / writers */
 
-float zBinFileFloatFRead(zBinFile *bf){
-  float val;
-  return bf->_fread_int32( bf->_fp, (int32_t *)&val ) > 0 ? val : 0;
+size_t zBinFileFloatFRead(zBinFile *bf, float *val){
+  int32_t tmp;
+  if( bf->_fread_int32( bf->_fp, &tmp ) < 1 ) return 0;
+  memcpy( val, &tmp, sizeof(float) );
+  return 1;
 }
 
 size_t zBinFileFloatFWrite(zBinFile *bf, float val){
-  return bf->_fwrite_int32( bf->_fp, (int32_t *)&val );
+  int32_t tmp;
+  memcpy( &tmp, &val, sizeof(float) );
+  return bf->_fwrite_int32( bf->_fp, &tmp );
 }
 
-double zBinFileDoubleFRead(zBinFile *bf){
-  double val;
-  return bf->_fread_int64( bf->_fp, (int64_t *)&val ) > 0 ? val : 0;
+size_t zBinFileDoubleFRead(zBinFile *bf, double *val){
+  int64_t tmp;
+  if( bf->_fread_int64( bf->_fp, &tmp ) < 1 ) return 0;
+  memcpy( val, &tmp, sizeof(double) );
+  return 1;
 }
 
 size_t zBinFileDoubleFWrite(zBinFile *bf, double val){
-  return bf->_fwrite_int64( bf->_fp, (int64_t *)&val );
+  int64_t tmp;
+  memcpy( &tmp, &val, sizeof(double) );
+  return bf->_fwrite_int64( bf->_fp, &tmp );
+}
+
+/* array readers / writers */
+
+/* reverse the byte order of each of n elements of size bytes in an array. */
+static void _zBinFileReverseBytes(uint8_t *buf, size_t size, size_t n)
+{
+  size_t i, j;
+  uint8_t tmp;
+
+  for( ; n>0; n--, buf+=size )
+    for( i=0, j=size-1; i<j; i++, j-- ){
+      tmp = buf[i]; buf[i] = buf[j]; buf[j] = tmp;
+    }
+}
+
+/* read n elements of size bytes at once, and reverse their byte order if the endian type differs. */
+static size_t _zBinFileArrayFRead(zBinFile *bf, void *buf, size_t size, size_t n)
+{
+  size_t n_read;
+
+  n_read = fread( buf, size, n, bf->_fp );
+  if( !_zBinFileEndianIsSame( bf ) )
+    _zBinFileReverseBytes( (uint8_t *)buf, size, n_read );
+  return n_read;
+}
+
+/* write n elements of size bytes at once. If the endian type differs, they are written in chunks
+ * through a local buffer with the byte order reversed, so that the array is not modified. */
+#define ZBINFILE_ARRAY_BUFSIZ 4096
+static size_t _zBinFileArrayFWrite(zBinFile *bf, const void *buf, size_t size, size_t n)
+{
+  uint8_t tmp[ZBINFILE_ARRAY_BUFSIZ];
+  const uint8_t *p;
+  size_t n_chunk, n_written, count = 0;
+
+  if( _zBinFileEndianIsSame( bf ) )
+    return fwrite( buf, size, n, bf->_fp );
+  for( p=(const uint8_t *)buf; n>0; n-=n_chunk, p+=n_chunk*size ){
+    if( ( n_chunk = ZBINFILE_ARRAY_BUFSIZ / size ) > n ) n_chunk = n;
+    memcpy( tmp, p, n_chunk*size );
+    _zBinFileReverseBytes( tmp, size, n_chunk );
+    count += ( n_written = fwrite( tmp, size, n_chunk, bf->_fp ) );
+    if( n_written < n_chunk ) break;
+  }
+  return count;
+}
+
+size_t zBinFileIntArrayFRead(zBinFile *bf, int *buf, size_t n)
+{
+  size_t i;
+
+  if( bf->_size_int == (int16_t)sizeof(int) )
+    return _zBinFileArrayFRead( bf, buf, sizeof(int), n );
+  for( i=0; i<n; i++ ) /* converted one by one since the size in the file differs */
+    if( zBinFileIntFRead( bf, &buf[i] ) < 1 ) break;
+  return i;
+}
+
+size_t zBinFileIntArrayFWrite(zBinFile *bf, const int *buf, size_t n)
+{
+  size_t i;
+
+  if( bf->_size_int == (int16_t)sizeof(int) )
+    return _zBinFileArrayFWrite( bf, buf, sizeof(int), n );
+  for( i=0; i<n; i++ ) /* converted one by one since the size in the file differs */
+    if( zBinFileIntFWrite( bf, buf[i] ) < 1 ) break;
+  return i;
+}
+
+size_t zBinFileFloatArrayFRead(zBinFile *bf, float *buf, size_t n){
+  return _zBinFileArrayFRead( bf, buf, sizeof(float), n );
+}
+
+size_t zBinFileFloatArrayFWrite(zBinFile *bf, const float *buf, size_t n){
+  return _zBinFileArrayFWrite( bf, buf, sizeof(float), n );
+}
+
+size_t zBinFileDoubleArrayFRead(zBinFile *bf, double *buf, size_t n){
+  return _zBinFileArrayFRead( bf, buf, sizeof(double), n );
+}
+
+size_t zBinFileDoubleArrayFWrite(zBinFile *bf, const double *buf, size_t n){
+  return _zBinFileArrayFWrite( bf, buf, sizeof(double), n );
 }
 
 #endif /* __KERNEL__ */

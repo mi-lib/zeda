@@ -16,7 +16,15 @@
 
 __BEGIN_DECLS
 
-/* endian-conversion-friendly I/O functions */
+/*! \brief endian-conversion-friendly I/O functions.
+ *
+ * fread_<type>() and fwrite_<type>() read and write a value of <type> from and to a file \a fp as it is,
+ * where <type> is int8, int16, int32, int64, byte, word, dword, float or double.
+ * fread_<type>_rev() and fwrite_<type>_rev() read and write a value with the byte order reversed.
+ * The readers store the value read to \a val, which is not modified if they fail.
+ * \return
+ * They return the number of values read or written, namely, 1 if they succeed, or 0 otherwise.
+ */
 
 #define ZEDA_BINFILE_DEF_FREAD_PROTOTYPE( bit ) \
   size_t fread_int##bit(FILE *fp, int##bit##_t *val)
@@ -46,9 +54,9 @@ __ZEDA_EXPORT ZEDA_BINFILE_DEF_FWRITE_PROTOTYPE(     64 );
 __ZEDA_EXPORT ZEDA_BINFILE_DEF_FWRITE_REV_PROTOTYPE( 64 );
 
 #define ZEDA_BINFILE_DEF_FREAD_TYPE_PROTOTYPE( type ) \
-  type fread_##type(FILE *fp)
+  size_t fread_##type(FILE *fp, type *val)
 #define ZEDA_BINFILE_DEF_FREAD_REV_TYPE_PROTOTYPE( type ) \
-  type fread_##type##_rev(FILE *fp)
+  size_t fread_##type##_rev(FILE *fp, type *val)
 #define ZEDA_BINFILE_DEF_FWRITE_TYPE_PROTOTYPE( type ) \
   size_t fwrite_##type(FILE *fp, type val)
 #define ZEDA_BINFILE_DEF_FWRITE_REV_TYPE_PROTOTYPE( type ) \
@@ -101,8 +109,8 @@ ZDEF_STRUCT( __ZEDA_CLASS_EXPORT, zBinFile ){
   size_t (* _fread_int16)(FILE*,int16_t*);
   size_t (* _fread_int32)(FILE*,int32_t*);
   size_t (* _fread_int64)(FILE*,int64_t*);
-  int (* _fread_int)(zBinFile*);
-  long (* _fread_long)(zBinFile*);
+  size_t (* _fread_int)(zBinFile*,int*);
+  size_t (* _fread_long)(zBinFile*,long*);
 
   size_t (* _fwrite_int16)(FILE*,int16_t*);
   size_t (* _fwrite_int32)(FILE*,int32_t*);
@@ -114,28 +122,67 @@ ZDEF_STRUCT( __ZEDA_CLASS_EXPORT, zBinFile ){
 
 __BEGIN_DECLS
 
-__ZEDA_EXPORT bool zBinFileOpen(zBinFile *bf, char filename[], const char *mode);
+__ZEDA_EXPORT bool zBinFileOpen(zBinFile *bf, const char *filename, const char *mode);
 __ZEDA_EXPORT int zBinFileClose(zBinFile *bf);
 
-__ZEDA_EXPORT byte zBinFileByteFRead(zBinFile *bf);
+__ZEDA_EXPORT size_t zBinFileByteFRead(zBinFile *bf, byte *val);
 __ZEDA_EXPORT size_t zBinFileByteFWrite(zBinFile *bf, byte val);
 
+/*! \brief read and write the header of a ZBD file.
+ *
+ * zBinFileHeaderFRead() reads the header of a ZBD file from the file opened as \a bf, and sets the version,
+ * the endian type and the byte sizes of int and long of the file to \a bf.
+ *
+ * zBinFileHeaderFWrite() writes the header of a ZBD file to the file opened as \a bf. The version, the endian
+ * type and the byte sizes of int and long of the file have to be set by zBinFileInfoSet() or
+ * zBinFileInfoSetThis() in advance.
+ * \return
+ * zBinFileHeaderFRead() returns the true value if it succeeds to read the header. Otherwise, the false value
+ * is returned.
+ * zBinFileHeaderFWrite() returns the number of bytes of the header written, or 0 if it fails.
+ */
 __ZEDA_EXPORT bool zBinFileHeaderFRead(zBinFile *bf);
 __ZEDA_EXPORT size_t zBinFileHeaderFWrite(zBinFile *bf);
 
 __ZEDA_EXPORT void zBinFileInfoSet(zBinFile *bf, int16_t version, int16_t endian_type, int16_t size_int, int16_t size_long);
 __ZEDA_EXPORT void zBinFileInfoSetThis(zBinFile *bf);
 
-#define zBinFileIntFRead(bf)       ( (bf)->_fread_int( (bf) ) )
+#define zBinFileIntFRead(bf,val)   ( (bf)->_fread_int( (bf), (val) ) )
 #define zBinFileIntFWrite(bf,val)  ( (bf)->_fwrite_int( (bf), (val) ) )
 
-#define zBinFileLongFRead(bf)      ( (bf)->_fread_long( (bf) ) )
+#define zBinFileLongFRead(bf,val)  ( (bf)->_fread_long( (bf), (val) ) )
 #define zBinFileLongFWrite(bf,val) ( (bf)->_fwrite_long( (bf), (val) ) )
 
-__ZEDA_EXPORT float zBinFileFloatFRead(zBinFile *bf);
+/*! \brief read and write a value from and to a ZBD file.
+ *
+ * zBinFileByteFRead(), zBinFileIntFRead(), zBinFileLongFRead(), zBinFileFloatFRead() and zBinFileDoubleFRead()
+ * read a byte, an int, a long, a float and a double value from the file opened as \a bf to \a val, respectively.
+ * \a val is not modified if they fail.
+ * zBinFileByteFWrite(), zBinFileIntFWrite(), zBinFileLongFWrite(), zBinFileFloatFWrite() and
+ * zBinFileDoubleFWrite() write \a val to the file, respectively.
+ * \return
+ * They return the number of values read or written, namely, 1 if they succeed, or 0 otherwise.
+ */
+__ZEDA_EXPORT size_t zBinFileFloatFRead(zBinFile *bf, float *val);
 __ZEDA_EXPORT size_t zBinFileFloatFWrite(zBinFile *bf, float val);
-__ZEDA_EXPORT double zBinFileDoubleFRead(zBinFile *bf);
+__ZEDA_EXPORT size_t zBinFileDoubleFRead(zBinFile *bf, double *val);
 __ZEDA_EXPORT size_t zBinFileDoubleFWrite(zBinFile *bf, double val);
+
+/*! \brief read and write an array of values from and to a ZBD file.
+ *
+ * zBinFileIntArrayFRead(), zBinFileFloatArrayFRead() and zBinFileDoubleArrayFRead() read \a n int, float and
+ * double values from the file opened as \a bf to an array \a buf, respectively.
+ * zBinFileIntArrayFWrite(), zBinFileFloatArrayFWrite() and zBinFileDoubleArrayFWrite() write \a n values in
+ * an array \a buf to the file, respectively.
+ * \return
+ * They return the number of values read or written, which is less than \a n if they fail.
+ */
+__ZEDA_EXPORT size_t zBinFileIntArrayFRead(zBinFile *bf, int *buf, size_t n);
+__ZEDA_EXPORT size_t zBinFileIntArrayFWrite(zBinFile *bf, const int *buf, size_t n);
+__ZEDA_EXPORT size_t zBinFileFloatArrayFRead(zBinFile *bf, float *buf, size_t n);
+__ZEDA_EXPORT size_t zBinFileFloatArrayFWrite(zBinFile *bf, const float *buf, size_t n);
+__ZEDA_EXPORT size_t zBinFileDoubleArrayFRead(zBinFile *bf, double *buf, size_t n);
+__ZEDA_EXPORT size_t zBinFileDoubleArrayFWrite(zBinFile *bf, const double *buf, size_t n);
 
 __END_DECLS
 
