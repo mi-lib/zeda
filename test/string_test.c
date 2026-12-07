@@ -14,6 +14,7 @@ void assert_strchr(void)
   zAssert( zStrrChar (true case), strcmp( zStrrChar( str, strlen(str), 'a' ), "abcde" ) == 0 );
   zAssert( zStrrChar (false case1), !zStrrChar( str, 5, 'a' ) );
   zAssert( zStrrChar (false case2), !zStrrChar( str, strlen(str), '+' ) );
+  zAssert( zStrrChar (false case3), !zStrrChar( str+6, 4, 'a' ) ); /* 'a' precedes the string */
   zAssert( zStrCharNul (true case), strcmp( zStrCharNul( str, strlen(str), 'a' ), "abcde.,;:/abcde.,;:/abcde" ) == 0 );
   zAssert( zStrCharNul (false case), !*zStrCharNul( str, strlen(str), '+' ) );
 }

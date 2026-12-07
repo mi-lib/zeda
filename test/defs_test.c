@@ -9,7 +9,7 @@ void assert_int_max(void)
 
   int_val = INT_MAX;
   uint_val = UINT_MAX;
-  zAssert( INT_MAX, int_val > 0 && int_val + ( int_val + 1 ) + 1 == 0 );
+  zAssert( INT_MAX, int_val > 0 && (uint)int_val * 2 + 1 == UINT_MAX ); /* not to overflow a signed integer */
   zAssert( UINT_MAX, uint_val + 1 == 0 );
 }
 

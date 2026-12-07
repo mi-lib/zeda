@@ -150,6 +150,7 @@ void assert_swap(void)
       if( !test_swap_check( &list, i, j ) ) result = false;
       zListCellSwap( zIntListCell, c1, c2 );
     }
+  zListDestroy( zIntListCell, &list );
   zAssert( zListCellSwap, result );
 }
 

@@ -74,8 +74,8 @@ char *zStrrChar(const char *s, size_t size, int c)
     ZRUNERROR( ZEDA_ERR_EMPTY_STRING );
     return NULL;
   }
-  for( ; *( cp = (char*)s+len-1 ); len-- )
-    if( *cp == c ) return cp;
+  for( ; len>0; len-- ) /* stop at the head of the string */
+    if( *( cp = (char*)s+len-1 ) == c ) return cp;
   return NULL;
 }
 

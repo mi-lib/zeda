@@ -174,6 +174,8 @@ __ZEDA_EXPORT zIndex zIndexCopy(const zIndex src, zIndex dest);
  * \return
  * zIndexClone() returns a pointer to the cloned integer vector if it succeeds.
  * Otherwise, it returns the null pointer.
+ * The cloned vector has to be freed by zIndexFree(). Note that, in C++, the clone
+ * returned by zIndexStruct::clone() cannot be freed by delete, either.
  */
 __ZEDA_EXPORT zIndex zIndexClone(const zIndex src);
 

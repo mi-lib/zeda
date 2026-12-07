@@ -23,6 +23,37 @@ int TreeComp(Tree *node1, Tree *node2, void *util)
   return node1->data <= node2->data ? 1 : 0;
 }
 
+/* a tree whose root has both branches */
+ZEDA_DEF_TREE_CLASS( , CTree, int )
+
+static int ctree_destroy_count = 0;
+static void ctree_data_destroy(int *data){ ctree_destroy_count++; }
+
+ZEDA_DEF_TREE_CLASS_METHOD( CTree, int, NULL, ctree_data_destroy )
+
+void assert_tree_destroy(void)
+{
+  CTree root;
+  int i;
+  bool result = true;
+
+  CTreeInit( &root );
+  /* root -> child[0] -> child[0], and root -> child[1] -> child[1] */
+  for( i=0; i<2; i++ ){
+    if( !( root.child[i] = CTreeNodeAlloc( &i ) ) ||
+        !( root.child[i]->child[i] = CTreeNodeAlloc( &i ) ) ){
+      ZALLOCERROR();
+      exit( EXIT_FAILURE );
+    }
+    root.child[i]->parent = &root;
+    root.child[i]->child[i]->parent = root.child[i];
+  }
+  ctree_destroy_count = 0;
+  CTreeDestroy( &root );
+  if( ctree_destroy_count != 4 || root.child[0] || root.child[1] ) result = false;
+  zAssert( ZEDA_DEF_TREE_CLASS (destroy), result );
+}
+
 #define N 10000
 
 bool check_heap(Tree *tree)
@@ -73,5 +104,6 @@ int main(int argc, char *argv[])
   zRandInit();
   assert_heap();
   assert_heapify();
+  assert_tree_destroy();
   return 0;
 }

@@ -11,7 +11,7 @@ void assert_index_copy_clone(void)
   delete dest;
   dest = src->clone();
   bool res2 = *src == *dest;
-  delete dest;
+  zIndexFree( dest );
   delete src;
   zAssert( C++::zIndex.operator=, res1 );
   zAssert( C++::zIndex.clone, res2 );
