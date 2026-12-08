@@ -110,20 +110,38 @@ void assert_index_sort(void)
 
 void assert_index_shuffle(void)
 {
-  const int size = 10;
+  const int size = 10, trial = 100;
   zIndex index = new zIndexStruct( size );
-  int i, count;
+  int i, k, count, count_odd = 0;
+  double mean = 0;
   bool result = true;
 
-  index->shuffle();
-  for( count=0, i=0; i<index->size; i++ )
-    if( (*index)[i] == i ) count++;
-  if( count > index->size / 3 ) result = false;
-  index->sort();
-  for( count=0, i=0; i<index->size; i++ )
-    if( (*index)[i] != i ) result = false;
+  for( k=0; k<trial; k++ ){
+    index->order();
+    index->shuffle();
+    /* number of fixed points */
+    for( count=0, i=0; i<index->size; i++ )
+      if( (*index)[i] == i ) count++;
+    mean += count;
+    /* parity of the permutation = parity of the number of transpositions to sort it back */
+    for( count=0, i=0; i<index->size; i++ )
+      while( (*index)[i] != i ){
+        index->swap( i, (*index)[i] );
+        count++;
+      }
+    if( count % 2 == 1 ) count_odd++;
+    /* now the index is sorted back */
+    for( i=0; i<index->size; i++ )
+      if( (*index)[i] != i ) result = false;
+  }
   delete index;
-  zAssert( C++::zIndex.shuffle, result );
+  mean /= trial;
+  zAssert( C++::zIndex.shuffle (permutation), result );
+  /* the number of fixed points of a uniformly random permutation has mean 1 and variance 1, so that
+     the standard deviation of the sample mean is 0.1. */
+  zAssert( C++::zIndex.shuffle (fixed points), mean > 0.5 && mean < 1.5 );
+  /* the probability that no odd permutation appears in 100 trials is 2^-100. */
+  zAssert( C++::zIndex.shuffle (odd permutation), count_odd > 0 && count_odd < trial );
 }
 
 int main(void)
