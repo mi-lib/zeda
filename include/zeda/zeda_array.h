@@ -18,12 +18,26 @@ __BEGIN_DECLS
 /*! \defgroup array universal array operations.
  * \{ *//* ************************************************** */
 
+/*! \brief mode of the buffer of an array.
+ *
+ * ZEDA_ARRAY_NONE: no buffer is assigned (initialized by zArrayInit() or zArray2Init()).
+ * ZEDA_ARRAY_ALLOCATED: the buffer is allocated by the array itself (zArrayAlloc(), zArrayClone(), etc.),
+ * and is freed by zArrayFree() or zArray2Free() (and the destructor in C++).
+ * ZEDA_ARRAY_BORROWED: the buffer is borrowed from outside (zArrayAssign() or zArray2Assign()). It is
+ * neither freed nor reallocated by the array. An operation which needs to reallocate it fails.
+ */
+typedef enum{
+  ZEDA_ARRAY_NONE = 0,
+  ZEDA_ARRAY_ALLOCATED,
+  ZEDA_ARRAY_BORROWED,
+} zArrayMode;
+
 /*! \def ZEDA_DEF_ARRAY_CLASS(array_t,cell_t)
  * \brief generate array class.
  *
  * A macro ZEDA_DEF_ARRAY_CLASS() can generate a new array class, which
- * consists of the size of the array and the pointer to the array
- * buffer.
+ * consists of the mode of the buffer (see zArrayMode), the size of the
+ * array and the pointer to the array buffer.
  * \a array_t is the class name to be defined.
  * \a cell_t is the class name of the data to be arrayed.
  *
@@ -34,6 +48,11 @@ __BEGIN_DECLS
  * available, which does not check the specified location.
  *
  * The array can be freed by calling zArrayFree().
+ *
+ * In C++, the array is allocated by the constructor array_t(int _capacity),
+ * borrows a buffer by the constructor array_t(int _size, cell_t *_buf),
+ * and is freed by the destructor only if it is allocated by itself.
+ * The copy constructor and the copy assignment are not available.
  *
  * zArraySetElem() is available in order to set each element, which
  * works only if the specified location is valid. zArraySetElemNC()
@@ -46,12 +65,16 @@ __BEGIN_DECLS
 #ifdef __cplusplus
 #define ZEDA_DEF_ARRAY_CLASS(array_t,cell_t) \
 struct array_t{ \
+  zArrayMode mode; \
   int capacity; \
   int size; \
   cell_t *buf; \
-  array_t() : capacity{0}, size{0}, buf{NULL} {} \
+  array_t() : mode{ZEDA_ARRAY_NONE}, capacity{0}, size{0}, buf{NULL} {} \
   array_t(int _capacity){ zArrayAlloc( this, cell_t, _capacity ); } \
-  ~array_t(){ if( capacity != 0 ) zArrayFree( this ); } \
+  array_t(int _size, cell_t *_buf){ zArrayAssign( this, _size, _buf ); } \
+  array_t(const array_t &) = delete; \
+  array_t &operator=(const array_t &) = delete; \
+  ~array_t(){ zArrayFree( this ); } \
   int elemSize(){ return zArrayElemSize( this ); } \
   void resetSize(){ zArrayResetSize( this ); } \
   bool resize(int _size){ zArrayResize( this, _size ); return zArraySize(this) == _size; } \
@@ -104,6 +127,7 @@ struct array_t{ \
 #else
 #define ZEDA_DEF_ARRAY_CLASS(array_t,cell_t) \
 typedef struct{ \
+  zArrayMode mode; \
   int capacity; \
   int size; \
   cell_t *buf; \
@@ -111,6 +135,8 @@ typedef struct{ \
 #endif /* __cplusplus */
 
 #define zArrayCapacity(array)      (array)->capacity
+#define zArrayIsAllocated(array)   ( (array)->mode == ZEDA_ARRAY_ALLOCATED )
+#define zArrayIsBorrowed(array)    ( (array)->mode == ZEDA_ARRAY_BORROWED )
 #define zArraySize(array)          (array)->size
 #define zArrayBuf(array)           (array)->buf
 
@@ -119,7 +145,9 @@ typedef struct{ \
 
 #define zArraySetBuf(array,buf)    ( zArrayBuf(array) = (buf) )
 
-/*! \brief resize an array. */
+/*! \brief resize an array.
+ * zArrayResize() resizes an array \a array to \a size if it is not larger than its capacity.
+ */
 #define zArrayResize(array,size) do{ \
   int __zarray_resize_size; \
   __zarray_resize_size = (size); \
@@ -149,10 +177,15 @@ typedef struct{ \
 #define zArrayAssign(array,capacity,buf) do{ \
   zArraySetSize( array, ( zArrayCapacity(array) = (capacity) ) ); \
   zArraySetBuf( array, buf ); \
+  (array)->mode = ZEDA_ARRAY_BORROWED; \
 } while(0)
 
 /*! \brief initialize an array. */
-#define zArrayInit(array) zArrayAssign( array, 0, NULL )
+#define zArrayInit(array) do{ \
+  zArraySetSize( array, ( zArrayCapacity(array) = 0 ) ); \
+  zArraySetBuf( array, NULL ); \
+  (array)->mode = ZEDA_ARRAY_NONE; \
+} while(0)
 
 /*! \brief allocate an array.
  * \param arrary array class instance to be allocated.
@@ -166,9 +199,11 @@ typedef struct{ \
   else{ \
     if( !( zArraySetBuf( array, zAlloc( type, __zarray_alloc_capacity ) ) ) ){ \
       ZALLOCERROR(); \
-      zArraySetSize( array, ( zArrayCapacity(array) = 0 ) ); \
-    } else \
+      zArrayInit( array ); \
+    } else{ \
       zArraySetSize( array, ( zArrayCapacity(array) = __zarray_alloc_capacity ) ); \
+      (array)->mode = ZEDA_ARRAY_ALLOCATED; \
+    } \
   } \
 } while(0)
 
@@ -180,6 +215,7 @@ typedef struct{ \
   if( ( zArraySetBuf( dest, (type *)zCloneMem( zArrayBuf(src), sizeof(type)*zArrayCapacity(src) ) ) ) ){ \
     zArrayCapacity(dest) = zArrayCapacity(src); \
     zArraySetSize( dest, zArraySize(src) ); \
+    (dest)->mode = ZEDA_ARRAY_ALLOCATED; \
   } else{ \
     ZALLOCERROR(); \
   } \
@@ -189,7 +225,7 @@ typedef struct{ \
  * \param arr a pointer to the array to be freed.
  */
 #define zArrayFree(array) do{\
-  _zFree( zArrayBuf(array) ); \
+  if( zArrayIsAllocated(array) ) _zFree( zArrayBuf(array) ); \
   zArrayInit( array ); \
 } while(0)
 
@@ -204,6 +240,7 @@ typedef struct{ \
   zArrayCapacity(dest) = zArrayCapacity(src); \
   zArraySetSize( dest, zArraySize(src) ); \
   zArraySetBuf( dest, zArrayBuf(src) ); \
+  (dest)->mode = (src)->mode; \
   zArrayInit(src); \
 } while(0)
 
@@ -223,12 +260,15 @@ typedef struct{ \
   int __zarray_realloc_capacity; \
   type *__zarray_realloc_ap; \
   if( ( __zarray_realloc_capacity = (capacity) ) != zArrayCapacity(array) ){ \
-    __zarray_realloc_ap = zRealloc( zArrayBuf(array), type, __zarray_realloc_capacity ); \
-    if( __zarray_realloc_ap == NULL ) \
+    if( zArrayIsBorrowed(array) ){ \
+      ZRUNERROR( ZEDA_ERR_ARRAY_BORROWED ); \
+    } else \
+    if( ( __zarray_realloc_ap = zRealloc( zArrayBuf(array), type, __zarray_realloc_capacity ) ) == NULL ){ \
       ZALLOCERROR(); \
-    else{ \
+    } else{ \
       zArraySetBuf( array, __zarray_realloc_ap ); \
       zArrayCapacity(array) = __zarray_realloc_capacity; \
+      (array)->mode = ZEDA_ARRAY_ALLOCATED; \
     } \
   } \
 } while(0)
@@ -263,6 +303,9 @@ typedef struct{ \
   } else \
   if( __zarray_expand_size <= zArrayCapacity(array) ){ \
     zArraySetSize( array, __zarray_expand_size ); \
+  } else \
+  if( zArrayIsBorrowed(array) ){ \
+    ZRUNERROR( ZEDA_ERR_ARRAY_BORROWED ); \
   } else{ \
     for( __zarray_expand_capacity = zArrayCapacity(array) > 0 ? zArrayCapacity(array) : ZEDA_ARRAY_CHUNK_MIN; \
          __zarray_expand_capacity < __zarray_expand_size; __zarray_expand_capacity *= 2 ) \
@@ -277,6 +320,7 @@ typedef struct{ \
       zArraySetBuf( array, __zarray_expand_ap ); \
       zArrayCapacity(array) = __zarray_expand_capacity; \
       zArraySetSize( array, __zarray_expand_size ); \
+      (array)->mode = ZEDA_ARRAY_ALLOCATED; \
     } \
   } \
 } while(0)
@@ -343,6 +387,9 @@ typedef struct{ \
  * \a type is the data type of the cell.
  */
 #define zArrayAppend(array,subarray,type) do{ \
+  if( zArrayIsBorrowed(array) ){ \
+    ZRUNERROR( ZEDA_ERR_ARRAY_BORROWED ); \
+  } else \
   if( zArrayCapacity(subarray) > 0 ){ \
     zArrayRealloc( array, type, zArrayCapacity(array) + zArrayCapacity(subarray) ); \
     if( zArraySize(array) < zArrayCapacity(array) ){ \
@@ -351,8 +398,6 @@ typedef struct{ \
     } \
   } \
 } while(0)
-
-
 
 /*! \brief partition an array of pointers.
  *
@@ -471,6 +516,7 @@ __ZEDA_EXPORT void *zQuickSelect(void *array, int nmemb, int size, int order, in
 #ifdef __cplusplus
 #define ZEDA_DEF_ARRAY2_CLASS(array_t,cell_t) \
 struct array_t{ \
+  zArrayMode mode; \
   int capacity[2]; \
   int size[2]; \
   cell_t *buf; \
@@ -484,9 +530,12 @@ struct array_t{ \
     return this->size[0] == src->size[0] && this->size[1] == src->size[1] ? this : NULL; \
   } \
   void _free(){ zArray2Free( this ); } \
-  array_t() : capacity{ 0, 0 }, size{ 0, 0 }, buf{NULL} {} \
+  array_t() : mode{ZEDA_ARRAY_NONE}, capacity{ 0, 0 }, size{ 0, 0 }, buf{NULL} {} \
   array_t(int _rowsize, int _colsize){ zArray2Alloc( this, cell_t, _rowsize, _colsize ); } \
-  ~array_t(){ if( this->capacity[0] != 0 && this->capacity[1] != 0 ) zArray2Free( this ); } \
+  array_t(int _rowsize, int _colsize, cell_t *_buf){ zArray2Assign( this, _rowsize, _colsize, _buf ); } \
+  array_t(const array_t &) = delete; \
+  array_t &operator=(const array_t &) = delete; \
+  ~array_t(){ zArray2Free( this ); } \
   int elemSize(){ return zArray2ElemSize( this ); } \
   int rowcapacity(){ return zArray2RowCapacity( this ); } \
   int colcapacity(){ return zArray2ColCapacity( this ); } \
@@ -508,6 +557,7 @@ struct array_t{ \
 #else
 #define ZEDA_DEF_ARRAY2_CLASS(array_t,cell_t) \
 typedef struct{ \
+  zArrayMode mode; \
   int capacity[2]; \
   int size[2]; \
   cell_t *buf; \
@@ -521,6 +571,8 @@ typedef struct{ \
 #define zArray2RowSize(array)     (array)->size[0]
 #define zArray2ColSize(array)     (array)->size[1]
 #define zArray2Buf(array)         ( (array)->buf )
+#define zArray2IsAllocated(array) ( (array)->mode == ZEDA_ARRAY_ALLOCATED )
+#define zArray2IsBorrowed(array)  ( (array)->mode == ZEDA_ARRAY_BORROWED )
 #define zArray2RowBufNC(array,i)  ( &zArray2Buf(array)[(i)*zArray2ColCapacity(array)] )
 #define zArray2RowBuf(array,i)    ( (i) < zArray2RowSize(array) ? zArray2RowBufNC(array,i) : NULL )
 
@@ -586,10 +638,16 @@ typedef struct{ \
   zArray2SetRowSize( array, ( zArray2RowCapacity(array) = (rowsize) ) ); \
   zArray2SetColSize( array, ( zArray2ColCapacity(array) = (colsize) ) ); \
   zArray2SetBuf( array, buf ); \
+  (array)->mode = ZEDA_ARRAY_BORROWED; \
 } while(0)
 
 /*! \brief initialize a two-dimensional array. */
-#define zArray2Init(array) zArray2Assign( array, 0, 0, NULL )
+#define zArray2Init(array) do{ \
+  zArray2SetRowSize( array, ( zArray2RowCapacity(array) = 0 ) ); \
+  zArray2SetColSize( array, ( zArray2ColCapacity(array) = 0 ) ); \
+  zArray2SetBuf( array, NULL ); \
+  (array)->mode = ZEDA_ARRAY_NONE; \
+} while(0)
 
 /*! \brief allocate an array.
  * \param array array class instance to be allocated.
@@ -606,6 +664,7 @@ typedef struct{ \
   } else{ \
     zArray2SetRowSize( array, ( zArray2RowCapacity(array) = __zarray2_alloc_rowsize ) ); \
     zArray2SetColSize( array, ( zArray2ColCapacity(array) = __zarray2_alloc_colsize ) ); \
+    if( zArray2Buf(array) ) (array)->mode = ZEDA_ARRAY_ALLOCATED; \
   } \
 } while(0)
 
@@ -620,6 +679,7 @@ typedef struct{ \
     zArray2ColCapacity(dest) = zArray2ColCapacity(src); \
     zArray2SetRowSize( dest, zArray2RowSize(src) ); \
     zArray2SetColSize( dest, zArray2ColSize(src) ); \
+    (dest)->mode = ZEDA_ARRAY_ALLOCATED; \
   } else{ \
     ZALLOCERROR(); \
   } \
@@ -629,7 +689,7 @@ typedef struct{ \
  * \param array a pointer to the array to be freed.
  */
 #define zArray2Free(array) do{\
-  _zFree( zArray2Buf(array) );\
+  if( zArray2IsAllocated(array) ) _zFree( zArray2Buf(array) );\
   zArray2Init( array );\
 } while(0)
 

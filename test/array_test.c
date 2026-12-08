@@ -532,6 +532,100 @@ void assert_array_single_evaluation(void)
   zAssert( zArray2Resize (single evaluation of sizes), result8 );
 }
 
+void assert_array_mode(void)
+{
+  int_array_t array, array2;
+  int buf[4] = { 0, 1, 2, 3 }, val = 4;
+  bool result_init, result_alloc, result_free, result_assign, result_free_borrowed;
+  bool result_realloc, result_expand, result_add, result_insert, result_append, result_move, result_clone, result_add_none;
+
+  zArrayInit( &array );
+  result_init = array.mode == ZEDA_ARRAY_NONE && !zArrayIsAllocated(&array) && !zArrayIsBorrowed(&array);
+  zArrayAlloc( &array, int, 4 );
+  result_alloc = zArrayIsAllocated(&array) && zArrayCapacity(&array) == 4;
+  zArrayFree( &array );
+  result_free = array.mode == ZEDA_ARRAY_NONE && !zArrayBuf(&array) && zArrayCapacity(&array) == 0;
+  /* borrow a buffer on the stack */
+  zArrayAssign( &array, 4, buf );
+  result_assign = zArrayIsBorrowed(&array) && zArrayBuf(&array) == buf && zArraySize(&array) == 4;
+  /* operations which need to reallocate the buffer fail */
+  zArrayRealloc( &array, int, 8 );
+  result_realloc = zArrayIsBorrowed(&array) && zArrayBuf(&array) == buf && zArrayCapacity(&array) == 4;
+  zArrayResize( &array, 2 );
+  zArrayExpand( &array, int, 3 ); /* within the capacity */
+  result_expand = zArraySize(&array) == 3;
+  zArrayExpand( &array, int, 5 ); /* beyond the capacity */
+  result_expand = result_expand && zArraySize(&array) == 3 && zArrayBuf(&array) == buf;
+  zArrayAdd( &array, int, &val ); /* within the capacity */
+  result_add = zArraySize(&array) == 4 && buf[3] == 4;
+  zArrayAdd( &array, int, &val ); /* beyond the capacity */
+  result_add = result_add && zArraySize(&array) == 4 && zArrayBuf(&array) == buf;
+  zArrayResize( &array, 3 );
+  zArrayInsert( &array, int, 0, &val ); /* within the capacity */
+  result_insert = zArraySize(&array) == 4 && buf[0] == 4 && buf[1] == 0;
+  zArrayInsert( &array, int, 0, &val ); /* beyond the capacity */
+  result_insert = result_insert && zArraySize(&array) == 4 && zArrayBuf(&array) == buf;
+  zArrayAlloc( &array2, int, 2 );
+  zArrayAppend( &array, &array2, int );
+  result_append = zArraySize(&array) == 4 && zArrayBuf(&array) == buf;
+  /* clone of a borrowed array is allocated */
+  zArrayFree( &array2 );
+  zArrayClone( int, &array, &array2 );
+  result_clone = zArrayIsAllocated(&array2) && zArrayBuf(&array2) != buf && *zArrayElemNC(&array2,0) == 4;
+  zArrayFree( &array2 );
+  /* the mode moves with the buffer */
+  zArrayMove( &array, &array2 );
+  result_move = zArrayIsBorrowed(&array2) && zArrayBuf(&array2) == buf && array.mode == ZEDA_ARRAY_NONE;
+  /* freeing a borrowed array does not free the buffer */
+  zArrayFree( &array2 );
+  result_free_borrowed = array2.mode == ZEDA_ARRAY_NONE && !zArrayBuf(&array2) && buf[0] == 4;
+  /* an empty array is allocated by adding a member */
+  zArrayAdd( &array, int, &val );
+  result_add_none = zArrayIsAllocated(&array) && zArraySize(&array) == 1;
+  zArrayFree( &array );
+
+  zAssert( zArrayInit (mode), result_init );
+  zAssert( zArrayAlloc (mode), result_alloc );
+  zAssert( zArrayFree (mode), result_free );
+  zAssert( zArrayAssign (mode), result_assign );
+  zAssert( zArrayRealloc (borrowed case), result_realloc );
+  zAssert( zArrayExpand (borrowed case), result_expand );
+  zAssert( zArrayAdd (borrowed case), result_add );
+  zAssert( zArrayInsert (borrowed case), result_insert );
+  zAssert( zArrayAppend (borrowed case), result_append );
+  zAssert( zArrayClone (borrowed case), result_clone );
+  zAssert( zArrayMove (borrowed case), result_move );
+  zAssert( zArrayFree (borrowed case), result_free_borrowed );
+  zAssert( zArrayAdd (empty case), result_add_none );
+}
+
+void assert_array2_mode(void)
+{
+  int_array2_t array, array2;
+  int buf[6] = { 0, 1, 2, 3, 4, 5 };
+  bool result_init, result_alloc, result_free, result_assign, result_clone, result_free_borrowed;
+
+  zArray2Init( &array );
+  result_init = array.mode == ZEDA_ARRAY_NONE;
+  zArray2Alloc( &array, int, 2, 3 );
+  result_alloc = zArray2IsAllocated(&array);
+  zArray2Free( &array );
+  result_free = array.mode == ZEDA_ARRAY_NONE && !zArray2Buf(&array);
+  zArray2Assign( &array, 2, 3, buf );
+  result_assign = zArray2IsBorrowed(&array) && *zArray2ElemNC(&array,1,2) == 5;
+  zArray2Clone( int, &array, &array2 );
+  result_clone = zArray2IsAllocated(&array2) && zArray2Buf(&array2) != buf && *zArray2ElemNC(&array2,1,2) == 5;
+  zArray2Free( &array2 );
+  zArray2Free( &array );
+  result_free_borrowed = array.mode == ZEDA_ARRAY_NONE && !zArray2Buf(&array) && buf[5] == 5;
+  zAssert( zArray2Init (mode), result_init );
+  zAssert( zArray2Alloc (mode), result_alloc );
+  zAssert( zArray2Free (mode), result_free );
+  zAssert( zArray2Assign (mode), result_assign );
+  zAssert( zArray2Clone (borrowed case), result_clone );
+  zAssert( zArray2Free (borrowed case), result_free_borrowed );
+}
+
 int main(void)
 {
   zRandInit();
@@ -553,5 +647,7 @@ int main(void)
   assert_array2_resize();
   assert_array2_pos_is_valid();
   assert_array_single_evaluation();
+  assert_array_mode();
+  assert_array2_mode();
   return EXIT_SUCCESS;
 }

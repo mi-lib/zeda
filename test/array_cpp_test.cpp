@@ -1,3 +1,4 @@
+#include <type_traits>
 #include <zeda/zeda.h>
 
 ZEDA_DEF_ARRAY_CLASS( int_array_t, int );
@@ -301,6 +302,23 @@ void assert_array2_pos_is_valid(void)
   zAssert( C++::zArray2.posIsValid (exceeded case), !array.posIsValid( rowsize, colsize ) );
 }
 
+void assert_array_borrow(void)
+{
+  int buf[3] = { 1, 2, 3 }, buf2[6] = { 0, 1, 2, 3, 4, 5 };
+  bool result1, result2;
+
+  {
+    int_array_t array{ 3, buf };
+    result1 = zArrayIsBorrowed(&array) && array.size == 3 && *array.get(2) == 3;
+    int_array2_t array2{ 2, 3, buf2 };
+    result2 = zArray2IsBorrowed(&array2) && *array2.get(1,2) == 5;
+  } /* the destructors do not free the buffers on the stack */
+  zAssert( C++::zArray (borrowing constructor), result1 && buf[2] == 3 );
+  zAssert( C++::zArray2 (borrowing constructor), result2 && buf2[5] == 5 );
+  zAssert( C++::zArray (copy not available), !std::is_copy_constructible<int_array_t>::value && !std::is_copy_assignable<int_array_t>::value );
+  zAssert( C++::zArray2 (copy not available), !std::is_copy_constructible<int_array2_t>::value && !std::is_copy_assignable<int_array2_t>::value );
+}
+
 int main(void)
 {
   zRandInit();
@@ -321,5 +339,6 @@ int main(void)
   assert_array2_elemsize();
   assert_array2_resize();
   assert_array2_pos_is_valid();
+  assert_array_borrow();
   return EXIT_SUCCESS;
 }
