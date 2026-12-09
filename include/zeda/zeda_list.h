@@ -399,17 +399,56 @@ cell_t *list_t##QuickMedian(list_t *list, int (* cmp)(cell_t*,cell_t*,void*), vo
 #define ZEDA_DEF_LIST_QUICKSORT_PROTOTYPE(list_t, cell_t) \
 void list_t##QuickSort(list_t *list, int (* cmp)(cell_t*,cell_t*,void*), void *util)
 
+/* the minimum number of cells of a list to choose a pivot by Tukey's ninther in quicksort. */
+#define ZEDA_LIST_QUICKSORT_NINTHER_MIN 40
+
 #define ZEDA_DEF_LIST_QUICKSORT(list_t, cell_t) \
+static cell_t *_##list_t##QuickMedian3(cell_t *c1, cell_t *c2, cell_t *c3, int (* cmp)(cell_t*,cell_t*,void*), void *util){ \
+  if( cmp( c1, c2, util ) < 0 ){ \
+    if( cmp( c2, c3, util ) < 0 ) return c2; \
+    return cmp( c1, c3, util ) < 0 ? c3 : c1; \
+  } \
+  if( cmp( c2, c3, util ) > 0 ) return c2; \
+  return cmp( c1, c3, util ) > 0 ? c3 : c1; \
+} \
+static cell_t *_##list_t##QuickPivot(list_t *list, int (* cmp)(cell_t*,cell_t*,void*), void *util){ \
+  cell_t *cell[9], *cp; \
+  int pos[9], n, m, s, i, j, k; \
+  if( ( n = zListSize(list) ) < 3 ) return zListTail(list); \
+  m = ( n - 1 ) / 2; \
+  if( n < ZEDA_LIST_QUICKSORT_NINTHER_MIN ){ \
+    pos[0] = 0; pos[1] = m; pos[2] = n - 1; k = 3; \
+  } else{ \
+    s = n / 8; \
+    pos[0] = 0;       pos[1] = s;       pos[2] = 2*s; \
+    pos[3] = m - s;   pos[4] = m;       pos[5] = m + s; \
+    pos[6] = n-1-2*s; pos[7] = n-1-s;   pos[8] = n - 1; k = 9; \
+  } \
+  i = j = 0; \
+  zListForEach( list, cp ){ \
+    if( pos[j] == i ){ \
+      cell[j] = cp; \
+      if( ++j == k ) break; \
+    } \
+    i++; \
+  } \
+  if( k == 3 ) return _##list_t##QuickMedian3( cell[0], cell[1], cell[2], cmp, util ); \
+  return _##list_t##QuickMedian3( \
+    _##list_t##QuickMedian3( cell[0], cell[1], cell[2], cmp, util ), \
+    _##list_t##QuickMedian3( cell[3], cell[4], cell[5], cmp, util ), \
+    _##list_t##QuickMedian3( cell[6], cell[7], cell[8], cmp, util ), cmp, util ); \
+} \
 static void _##list_t##QuickPartition(list_t *src, list_t *list_small, list_t *list_equal, list_t *list_large, int (* cmp)(cell_t*,cell_t*,void*), void *util){ \
   cell_t *pivot, *cp; \
+  int c; \
   if( zListIsEmpty( src ) ) return; \
-  pivot = zListHead(src); \
+  pivot = _##list_t##QuickPivot( src, cmp, util ); \
   while( !zListIsEmpty( src ) ){ \
     zListDeleteHead( src, &cp ); \
-    if( cmp( cp, pivot, util ) < 0 ){ \
+    if( ( c = cmp( cp, pivot, util ) ) < 0 ){ \
       zListInsertHead( list_small, cp ); \
     } else \
-    if( cmp( cp, pivot, util ) > 0 ){ \
+    if( c > 0 ){ \
       zListInsertHead( list_large, cp ); \
     } else{ \
       zListInsertHead( list_equal, cp ); \

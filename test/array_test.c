@@ -276,6 +276,64 @@ void assert_quicksort(void)
   zAssert( zArrayQuickSort, result );
 }
 
+/* comparator to count the number of comparisons */
+int cmp_count(void *v1, void *v2, void *count)
+{
+  (*(long *)count)++;
+  return cmp( v1, v2, NULL );
+}
+
+/* partially sorted patterns which are unevenly split by a pivot at the middle */
+void gen_skewed_array(int *a, int n, int pattern)
+{
+  int i;
+
+  for( i=0; i<n; i++ )
+    switch( pattern ){
+    case 0:  a[i] = i; break;                                   /* ascending */
+    case 1:  a[i] = n - i; break;                               /* descending */
+    case 2:  a[i] = abs( i - n/2 ); break;                      /* V-shaped */
+    case 3:  a[i] = n/2 - abs( i - n/2 ); break;                /* inverted V-shaped */
+    default: a[i] = i < n/2 ? 2*i : 2*(n-i)-1; break;           /* organ pipe */
+    }
+}
+
+void assert_quicksort_skewed(void)
+{
+  const int n = 4096, log2n = 12, pattern_num = 5;
+  int a[4096], b[4096], i, pattern;
+  long count;
+  bool result_sort = true, result_sort_count = true, result_select = true, result_select_count = true;
+
+  for( pattern=0; pattern<pattern_num; pattern++ ){
+    gen_skewed_array( a, n, pattern );
+    memcpy( b, a, sizeof(int)*n );
+    count = 0;
+    zQuickSort( a, n, sizeof(int), cmp_count, &count );
+    for( i=1; i<n; i++ )
+      if( a[i-1] > a[i] ) result_sort = false;
+    /* O(n log n): the middle pivot takes about n^2/4 comparisons for the inverted V-shaped array. */
+    if( count > 3 * n * log2n ) result_sort_count = false;
+    count = 0;
+    if( *(int *)zQuickSelect( b, n, sizeof(int), n/2, cmp_count, &count ) != a[n/2] ) result_select = false;
+    /* O(n) */
+    if( count > 8 * n ) result_select_count = false;
+  }
+  zAssert( zQuickSort (skewed arrays), result_sort );
+  zAssert( zQuickSort (number of comparisons for skewed arrays), result_sort_count );
+  zAssert( zQuickSelect (skewed arrays), result_select );
+  zAssert( zQuickSelect (number of comparisons for skewed arrays), result_select_count );
+}
+
+void assert_quick_median(void)
+{
+  int a[] = { 5, 1, 4, 2, 3, 0, 6 }, b[] = { 3, 0, 2, 1 };
+  int n = 7;
+
+  zAssert( zQuickMedian (odd case), *(int *)zQuickMedian( a, n++, sizeof(int), cmp, NULL ) == 3 && n == 8 );
+  zAssert( zQuickMedian (even case), *(int *)zQuickMedian( b, 4, sizeof(int), cmp, NULL ) == 2 );
+}
+
 void assert_insertsort(void)
 {
   const int n = 10;
@@ -642,6 +700,8 @@ int main(void)
   assert_quicksort();
   assert_insertsort();
   assert_select();
+  assert_quicksort_skewed();
+  assert_quick_median();
   assert_median();
   assert_array2_elemsize();
   assert_array2_resize();

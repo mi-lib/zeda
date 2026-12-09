@@ -476,8 +476,16 @@ __ZEDA_EXPORT void *zInsertSort(void *array, void *memb, int i, int nmemb, int s
  */
 __ZEDA_EXPORT void *zQuickSelect(void *array, int nmemb, int size, int order, int (* cmp)(void*,void*,void*), void *util);
 
-/*! \brief median of an array. */
-#define zQuickMedian(array,nmemb,size,cmp,util) zQuickSelect( array, nmemb, size, zArraySize(array)/2, cmp, util )
+/*! \brief median of an array.
+ *
+ * zQuickMedian() selects the median, namely, the \a nmemb /2 th element of an array \a array.
+ * The arguments are the same with those of zQuickSelect().
+ * \note
+ * The order of \a array is modified in this process.
+ * \return
+ * zQuickMedian() returns the pointer to the selected element.
+ */
+__ZEDA_EXPORT void *zQuickMedian(void *array, int nmemb, int size, int (* cmp)(void*,void*,void*), void *util);
 
 /*! \brief select an element of an array. */
 #define zArraySelect(array,order,cmp,util)      zQuickSelect( (void*)zArrayBuf(array), zArraySize(array), zArrayElemSize(array), order, cmp, util )

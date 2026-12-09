@@ -296,6 +296,60 @@ void assert_quickselect(void)
   zAssert( zListDefineQuickSort (quickselect), result );
 }
 
+int test_quicksort_cmp_count(zIntListCell *v1, zIntListCell *v2, void *count)
+{
+  (*(long *)count)++;
+  return test_quicksort_cmp( v1, v2, NULL );
+}
+
+/* partially sorted patterns which are unevenly split by a pivot at an end */
+int gen_skewed_val(int i, int n, int pattern)
+{
+  switch( pattern ){
+  case 0:  return i;                                   /* ascending */
+  case 1:  return n - i;                               /* descending */
+  case 2:  return abs( i - n/2 );                      /* V-shaped */
+  case 3:  return n/2 - abs( i - n/2 );                /* inverted V-shaped */
+  default: return i < n/2 ? 2*i : 2*(n-i)-1;           /* organ pipe */
+  }
+}
+
+void assert_quicksort_skewed(void)
+{
+  const int n = 4096, log2n = 12, pattern_num = 5;
+  zIntList list;
+  zIntListCell *cp;
+  int i, pattern, prev_val, median = 0;
+  long count;
+  bool result_sort = true, result_sort_count = true, result_select = true, result_select_count = true;
+
+  for( pattern=0; pattern<pattern_num; pattern++ ){
+    zListInit( &list );
+    for( i=0; i<n; i++ ) zIntListAdd( &list, gen_skewed_val( i, n, pattern ) );
+    count = 0;
+    zIntListQuickSort( &list, test_quicksort_cmp_count, &count );
+    /* O(n log n): the head pivot takes about n^2/2 comparisons for sorted lists. */
+    if( count > 3 * n * log2n ) result_sort_count = false;
+    i = 0; prev_val = -1;
+    zListForEach( &list, cp ){
+      if( cp->data < prev_val ) result_sort = false;
+      if( i++ == n/2 ) median = cp->data;
+      prev_val = cp->data;
+    }
+    zListDestroy( zIntListCell, &list );
+    for( i=0; i<n; i++ ) zIntListAdd( &list, gen_skewed_val( i, n, pattern ) );
+    count = 0;
+    if( zIntListQuickSelect( &list, n/2, test_quicksort_cmp_count, &count )->data != median ) result_select = false;
+    /* O(n) */
+    if( count > 8 * n ) result_select_count = false;
+    zListDestroy( zIntListCell, &list );
+  }
+  zAssert( zListDefineQuickSort (quicksort of skewed lists), result_sort );
+  zAssert( zListDefineQuickSort (number of comparisons in quicksort of skewed lists), result_sort_count );
+  zAssert( zListDefineQuickSort (quickselect of skewed lists), result_select );
+  zAssert( zListDefineQuickSort (number of comparisons in quickselect of skewed lists), result_select_count );
+}
+
 /* a list class declared in advance and defined afterward */
 ZEDA_DECL_LIST_CLASS( declared_list_t, declared_list_cell_t );
 
@@ -334,6 +388,7 @@ int main(void)
   assert_dup();
   assert_quicksort();
   assert_quickselect();
+  assert_quicksort_skewed();
   assert_declared_list();
   return EXIT_SUCCESS;
 }

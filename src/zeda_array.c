@@ -28,16 +28,60 @@ int zQuickPartition(void *array, int nmemb, int size, int (* cmp)(void*,void*,vo
   return t == h ? t + 1 : t;
 }
 
+/* the minimum number of elements of an array to choose a pivot by Tukey's ninther. */
+#define ZEDA_QUICKSORT_NINTHER_MIN 40
+
+/* index of the median of three elements of an array. */
+static int _zQuickMedian3(byte *base, int size, int i, int j, int k, int (* cmp)(void*,void*,void*), void *priv)
+{
+  if( cmp( base+size*i, base+size*j, priv ) < 0 ){
+    if( cmp( base+size*j, base+size*k, priv ) < 0 ) return j;
+    return cmp( base+size*i, base+size*k, priv ) < 0 ? k : i;
+  }
+  if( cmp( base+size*j, base+size*k, priv ) > 0 ) return j;
+  return cmp( base+size*i, base+size*k, priv ) > 0 ? k : i;
+}
+
+/* choose a pivot of an array by the median of the head, the middle and the tail for a small array,
+ * or by Tukey's ninther (the median of the medians of three triplets) for a large array, so that
+ * partially sorted arrays (e.g. ascending/descending, V-shaped and organ-pipe arrays) are not split
+ * unevenly. See J. L. Bentley and M. D. McIlroy, Engineering a Sort Function, Software--Practice and
+ * Experience, 23(11), pp. 1249-1265, 1993.
+ * Since the pivot is not the unique maximum of the array, zQuickPartition() never returns nmemb. */
+static int _zQuickPivot(void *array, int nmemb, int size, int (* cmp)(void*,void*,void*), void *priv)
+{
+  byte *base;
+  int m, s;
+
+  m = ( nmemb - 1 ) / 2;
+  if( nmemb < 3 ) return m;
+  base = (byte *)array;
+  if( nmemb < ZEDA_QUICKSORT_NINTHER_MIN )
+    return _zQuickMedian3( base, size, 0, m, nmemb-1, cmp, priv );
+  s = nmemb / 8;
+  return _zQuickMedian3( base, size,
+    _zQuickMedian3( base, size, 0, s, 2*s, cmp, priv ),
+    _zQuickMedian3( base, size, m-s, m, m+s, cmp, priv ),
+    _zQuickMedian3( base, size, nmemb-1-2*s, nmemb-1-s, nmemb-1, cmp, priv ), cmp, priv );
+}
+
 /* quick sort for an array. */
 void zQuickSort(void *array, int nmemb, int size, int (* cmp)(void*,void*,void*), void *priv)
 {
   int t;
 
-  if( nmemb <= 1 ) return;
-  if( ( t = zQuickPartition( array, nmemb, size, cmp, priv, (nmemb-1)/2 ) ) > 1 )
-    zQuickSort( array, t, size, cmp, priv );
-  if( ( nmemb -= t ) > 1 )
-    zQuickSort( (byte*)array+size*t, nmemb, size, cmp, priv );
+  while( nmemb > 1 ){
+    t = zQuickPartition( array, nmemb, size, cmp, priv, _zQuickPivot( array, nmemb, size, cmp, priv ) );
+    /* recurse into the smaller partition and iterate on the larger, so that the depth of recursion is O(log nmemb). */
+    if( t < nmemb - t ){
+      zQuickSort( array, t, size, cmp, priv );
+      array = (byte *)array + size*t;
+      nmemb -= t;
+    } else{
+      zQuickSort( (byte *)array + size*t, nmemb - t, size, cmp, priv );
+      nmemb = t;
+    }
+  }
 }
 
 /* insert a member into an array at sorted position. */
@@ -55,16 +99,22 @@ void *zInsertSort(void *array, void *memb, int i, int nmemb, int size, int (* cm
   return memcpy( p, memb, size );
 }
 
-/* select an element of an array recursively. */
+/* select an element of an array. */
 static void *_zQuickSelect(void *array, int nmemb, int size, int order, int (* cmp)(void*,void*,void*), void *priv)
 {
   int pid;
 
-  if( nmemb <= 1 ) return array;
-  pid = zQuickPartition( array, nmemb, size, cmp, priv, ( nmemb - 1 ) / 2 );
-  return order < pid ?
-    _zQuickSelect( array, pid, size, order, cmp, priv ) :
-    _zQuickSelect( (byte *)array+size*pid, nmemb - pid, size, order - pid, cmp, priv );
+  while( nmemb > 1 ){
+    pid = zQuickPartition( array, nmemb, size, cmp, priv, _zQuickPivot( array, nmemb, size, cmp, priv ) );
+    if( order < pid ){
+      nmemb = pid;
+    } else{
+      array = (byte *)array + size*pid;
+      nmemb -= pid;
+      order -= pid;
+    }
+  }
+  return array;
 }
 
 /* select an element of an array. */
@@ -83,4 +133,10 @@ void *zQuickSelect(void *array, int nmemb, int size, int order, int (* cmp)(void
     return NULL;
   }
   return _zQuickSelect( array, nmemb, size, order, cmp, priv );
+}
+
+/* select the median of an array. */
+void *zQuickMedian(void *array, int nmemb, int size, int (* cmp)(void*,void*,void*), void *priv)
+{
+  return zQuickSelect( array, nmemb, size, nmemb / 2, cmp, priv );
 }

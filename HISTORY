@@ -1,3 +1,8 @@
+2026.12.09. Added tests of zQuickSort, zQuickSelect and the quicksort and quickselect of lists for skewed arrays and lists, and of zQuickMedian. [array_test, list_test]
+2026.12.09. Redefined zQuickMedian as a function. [zeda_array]
+2026.12.09. Modified the quickselect and the quicksort defined by ZEDA_DEF_LIST_QUICKSORT to choose a pivot by the median of three cells for a short list or by Tukey's ninther for a long list instead of the head cell, and to compare each cell with the pivot only once. [zeda_list]
+2026.12.09. Modified zQuickSort to recurse into the smaller partition and iterate on the larger, and _zQuickSelect to iterate instead of recursion. [zeda_array]
+2026.12.09. Modified zQuickSort and zQuickSelect to choose a pivot by the median of three elements for a small array or by Tukey's ninther for a large array. [zeda_array]
 2026.12.09. Added tests of the constructor, the destructor and the unavailable copies of the ring buffer class in C++. [ring_cpp_test]
 2026.12.09. Added a test of zRingReset. [ring_test]
 2026.12.09. Removed a semicolon at the end of zRingReset. [zeda_ring]
