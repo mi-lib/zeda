@@ -22,10 +22,10 @@ __BEGIN_DECLS
   int head; \
   cell_t *buf;
 
-/*! \def zRingClass(ring_t,cell_t)
+/*! \def ZEDA_DEF_RING_CLASS(ring_t,cell_t)
  * \brief generate ring buffer class.
  *
- * A macro zRingClass() can generate a new ring buffer
+ * A macro ZEDA_DEF_RING_CLASS() can generate a new ring buffer
  * class, which consists of the total number of elements,
  * the current head of the ring buffer, and the pointer
  * to the ring buffer.
@@ -34,6 +34,9 @@ __BEGIN_DECLS
  *
  * To allocate and free a ring buffer, use zRingAlloc()
  * and zRingFree().
+ * In C++, the destructor frees the buffer in the same way
+ * with zRingFree(), and the ring buffer class cannot be
+ * copied.
  *
  * The number of elements is acquired by zRingSize().
  * The actual array head can be accessed by zRingBuf().
@@ -54,14 +57,16 @@ __BEGIN_DECLS
 ZDEF_STRUCT( , ring_t ){ \
   ZEDA_DEF_RING_CLASS_PROPERTY( cell_t ) \
  public: \
-  ring_t() : size{0}, head{0}, buf{NULL} {}; \
-  ~ring_t(){ if( buf ) delete [] buf; }; \
-};
+  ring_t() : size{0}, head{0}, buf{NULL} {} \
+  ring_t(const ring_t &src) = delete; \
+  ring_t &operator=(const ring_t &src) = delete; \
+  ~ring_t(){ zRingFree( this ); } \
+}
 #else
 #define ZEDA_DEF_RING_CLASS(ring_t,cell_t) \
 ZDEF_STRUCT( , ring_t ){ \
   ZEDA_DEF_RING_CLASS_PROPERTY( cell_t ) \
-};
+}
 #endif /* __cplusplus */
 
 #define zRingSize(y)     (y)->size
@@ -75,7 +80,7 @@ ZDEF_STRUCT( , ring_t ){ \
 #define zRingSetElem(a,i,d) \
   memcpy( zRingElem(a,i), (d), zRingElemSize(a) )
 
-#define zRingReset(y) ( (y)->head = 0 );
+#define zRingReset(y) ( (y)->head = 0 )
 #define zRingInit(y) do{\
   zRingSize(y) = (y)->head = 0;\
   zRingBuf(y) = NULL;\

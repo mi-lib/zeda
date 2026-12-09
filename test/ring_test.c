@@ -2,7 +2,7 @@
 
 #define N 5
 
-ZEDA_DEF_RING_CLASS( int_ring_array_t, int )
+ZEDA_DEF_RING_CLASS( int_ring_array_t, int );
 
 bool cmp(int_ring_array_t *ira, int i0, int i1, int i2, int i3, int i4)
 {
@@ -36,6 +36,14 @@ int main(void)
   zRingDecHead( &ira ); if( !cmp( &ira, 1, 2, 3, 4, 0 ) ) result = false;
   zRingDecHead( &ira ); if( !cmp( &ira, 0, 1, 2, 3, 4 ) ) result = false;
   zAssert( zRingDecHead, result );
+
+  zRingIncHead( &ira );
+  zRingIncHead( &ira );
+  if( zRingSize(&ira) == N )
+    zRingReset( &ira ); /* to be followed by else */
+  else
+    zRingIncHead( &ira );
+  zAssert( zRingReset, cmp( &ira, 0, 1, 2, 3, 4 ) );
 
   zRingFree( &ira );
 
