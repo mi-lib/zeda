@@ -1,3 +1,8 @@
+2026.12.09. Added tests of ZDEF_DECLED_STRUCT, ZDEF_DECLED_UNION, ZDEF_STRUCT and ZEDA_DEF_DECLED_LIST_CLASS. [defs_test, list_test]
+2026.12.09. Redefined ZEDA_DEF_LIST_CLASS by ZEDA_DECL_LIST_CLASS and ZEDA_DEF_DECLED_LIST_CLASS. [zeda_list]
+2026.12.09. Added ZEDA_DECL_LIST_CLASS and ZEDA_DEF_DECLED_LIST_CLASS to declare a list class in advance and to define it afterward without twice typedef in C. [zeda_list]
+2026.12.09. Redefined ZDEF_STRUCT/ZDEF_UNION by ZDECL_STRUCT/ZDECL_UNION and ZDEF_DECLED_STRUCT/ZDEF_DECLED_UNION. [zeda_defs]
+2026.12.09. Added ZDEF_DECLED_STRUCT and ZDEF_DECLED_UNION to define a struct and a union declared by ZDECL_STRUCT and ZDECL_UNION without twice typedef in C. [zeda_defs]
 2026.12.08. Modified the test of zIndexStruct::shuffle in C++ to check the mean number of fixed points and the appearance of odd permutations over multiple trials as the test in C. [index_cpp_test]
 2026.12.08. Added tests of the modes of arrays, and of the borrowing constructors and the unavailable copies in C++. [array_test, array_cpp_test]
 2026.12.08. Deleted the copy constructor and the copy assignment of the array classes in C++, which shared the buffer to be freed twice. [zeda_array]

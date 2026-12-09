@@ -296,6 +296,32 @@ void assert_quickselect(void)
   zAssert( zListDefineQuickSort (quickselect), result );
 }
 
+/* a list class declared in advance and defined afterward */
+ZEDA_DECL_LIST_CLASS( declared_list_t, declared_list_cell_t );
+
+typedef struct{
+  declared_list_cell_t *cell; /* refers to the cell class declared in advance */
+} declared_list_ref_t;
+
+ZEDA_DEF_DECLED_LIST_CLASS( declared_list_t, declared_list_cell_t, int );
+
+void assert_declared_list(void)
+{
+  declared_list_t list;
+  declared_list_cell_t cell[3], *cp;
+  declared_list_ref_t ref;
+  int i, sum = 0;
+
+  zListInit( &list );
+  for( i=0; i<3; i++ ){
+    cell[i].data = i + 1;
+    zListInsertHead( &list, &cell[i] );
+  }
+  ref.cell = zListTail( &list );
+  zListForEach( &list, cp ) sum += cp->data;
+  zAssert( ZEDA_DEF_DECLED_LIST_CLASS, zListSize(&list) == 3 && sum == 6 && ref.cell->data == 1 );
+}
+
 int main(void)
 {
   zRandInit();
@@ -308,5 +334,6 @@ int main(void)
   assert_dup();
   assert_quicksort();
   assert_quickselect();
+  assert_declared_list();
   return EXIT_SUCCESS;
 }

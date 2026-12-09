@@ -24,12 +24,19 @@
  * The list cell class, which is named \a cell_t has pointers to the previous and the next cells, and
  * a data of a specified type \a data_t.
  *
- * The list class, which is named \a list_t, has a centinel root cell of the type \a data_t and the
+ * The list class, which is named \a list_t, has a sentinel root cell of the type \a cell_t and the
  * number of cells that it has.
+ *
+ * ZEDA_DECL_LIST_CLASS() declares the list class \a list_t and the list cell class \a cell_t in
+ * advance, and ZEDA_DEF_DECLED_LIST_CLASS() defines them afterward. They have to be used as a pair
+ * instead of ZEDA_DEF_LIST_CLASS(), since the type names cannot be typedef'ed twice in C before C11.
  */
+#define ZEDA_DECL_LIST_CLASS(list_t,cell_t) \
+  ZDECL_STRUCT( cell_t ); \
+  ZDECL_STRUCT( list_t )
 
 #ifdef __cplusplus
-#define ZEDA_DEF_LIST_CLASS(list_t,cell_t,data_t) \
+#define ZEDA_DEF_DECLED_LIST_CLASS(list_t,cell_t,data_t) \
 struct cell_t{ \
   cell_t *prev, *next; \
   data_t data; \
@@ -63,16 +70,20 @@ struct list_t{ \
   void splicemoveZ(list_t *renterlist){ zListSpliceAndMoveZ( this, renterlist ); } \
 }
 #else
-#define ZEDA_DEF_LIST_CLASS(list_t,cell_t,data_t) \
-typedef struct _##cell_t{ \
-  struct _##cell_t *prev, *next; \
+#define ZEDA_DEF_DECLED_LIST_CLASS(list_t,cell_t,data_t) \
+struct _##cell_t{ \
+  cell_t *prev, *next; \
   data_t data; \
-} cell_t; \
-typedef struct _##list_t{ \
+}; \
+struct _##list_t{ \
   int size; \
   cell_t root; \
-} list_t
+}
 #endif /* __cplusplus */
+
+#define ZEDA_DEF_LIST_CLASS(list_t,cell_t,data_t) \
+  ZEDA_DECL_LIST_CLASS( list_t, cell_t ); \
+  ZEDA_DEF_DECLED_LIST_CLASS( list_t, cell_t, data_t )
 
 /*! \brief a pointer to the previous cell of \a cell. */
 #define zListCellPrev(cell) (cell)->prev

@@ -54,29 +54,42 @@
 #endif /* __KERNEL__ */
 
 /*!
- * \def ZDECL_STRUCT, ZDECL_UNION, ZDEF_STRUCT, ZDEF_UNION
+ * \def ZDECL_STRUCT, ZDECL_UNION, ZDEF_STRUCT, ZDEF_UNION, ZDEF_DECLED_STRUCT, ZDEF_DECLED_UNION
  * defines a struct/union in a way that is compatible with C++.
+ * ZDECL_STRUCT() and ZDECL_UNION() declare a struct and a union, respectively.
+ * ZDEF_STRUCT() and ZDEF_UNION() declare and define a struct and a union, respectively.
+ * ZDEF_DECLED_STRUCT() and ZDEF_DECLED_UNION() define a struct and a union that are already declared
+ * by ZDECL_STRUCT() and ZDECL_UNION(), respectively. Use them instead of ZDEF_STRUCT() and ZDEF_UNION()
+ * for a struct and a union declared in advance, since the type name cannot be typedef'ed twice in C
+ * before C11.
  */
 #ifdef __cplusplus
-#define ZDECL_STRUCT( __struct_name ) struct __struct_name
-#define ZDECL_UNION( __struct_name ) union __struct_name
-#define ZDEF_STRUCT( __export, __struct_name ) struct __export __struct_name
-#define ZDEF_UNION( __export, __struct_name )  union __export __struct_name
+#define ZDECL_STRUCT( __struct_name )                 struct __struct_name
+#define ZDECL_UNION( __struct_name )                  union __struct_name
+#define ZDEF_DECLED_STRUCT( __export, __struct_name ) struct __export __struct_name
+#define ZDEF_DECLED_UNION( __export, __struct_name )  union __export __struct_name
+#define ZDEF_STRUCT( __export, __struct_name ) \
+  ZDECL_STRUCT( __struct_name ); \
+  ZDEF_DECLED_STRUCT( __export, __struct_name )
+#define ZDEF_UNION( __export, __struct_name ) \
+  ZDECL_UNION( __struct_name ); \
+  ZDEF_DECLED_UNION( __export, __struct_name )
 #else
 #define ZDECL_STRUCT( __struct_name ) \
-struct _##__struct_name; \
-typedef struct _##__struct_name __struct_name
+  struct _##__struct_name; \
+  typedef struct _##__struct_name __struct_name
 #define ZDECL_UNION( __struct_name ) \
-union _##__struct_name; \
-typedef union _##__struct_name __struct_name
+  union _##__struct_name; \
+  typedef union _##__struct_name __struct_name
+#define ZDEF_DECLED_STRUCT( __export, __struct_name ) struct _##__struct_name
+#define ZDEF_DECLED_UNION( __export, __struct_name )  union _##__struct_name
+/* __export is not passed to ZDEF_DECLED_STRUCT/UNION, since it is often empty, which is undefined in C90. */
 #define ZDEF_STRUCT( __export, __struct_name ) \
-struct _##__struct_name; \
-typedef struct _##__struct_name __struct_name; \
-struct _##__struct_name
+  ZDECL_STRUCT( __struct_name ); \
+  struct _##__struct_name
 #define ZDEF_UNION( __export, __struct_name ) \
-union _##__struct_name; \
-typedef union _##__struct_name __struct_name; \
-union _##__struct_name
+  ZDECL_UNION( __struct_name ); \
+  union _##__struct_name
 #endif /* __cplusplus */
 
 __BEGIN_DECLS
