@@ -160,8 +160,8 @@ struct _##list_t{ \
 #ifndef __KERNEL__
 /*! \brief print connections around a list cell \a cell to the file \a file. */
 #define zListCellFPrint(fp,cell) do{ \
-  fprintf( fp, "cell [%p] ", cell ); \
-  fprintf( fp, "%p <- prev | next-> %p\n", zListCellPrev(cell), zListCellNext(cell) ); \
+  fprintf( fp, "cell [%p] ", (void *)(cell) ); \
+  fprintf( fp, "%p <- prev | next-> %p\n", (void *)zListCellPrev(cell), (void *)zListCellNext(cell) ); \
 } while(0)
 /*! \brief print pointing information of a list cell \a cell to the standard output. */
 #define zListCellPrint(cell)  zListCellFPrint( stdout, cell )

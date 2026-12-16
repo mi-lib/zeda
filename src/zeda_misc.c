@@ -5,6 +5,7 @@
  */
 
 #include <zeda/zeda_misc.h>
+#include <zeda/zeda_bit.h>
 
 #ifndef __KERNEL__
 /* return the larger of two values. */
@@ -240,5 +241,25 @@ char *zI2AOrdinal(int val, char *buf, size_t size)
   else
     strcat( buf, "th" );
   return buf;
+}
+#endif /* __KERNEL__ */
+
+#ifndef __KERNEL__
+/* print the address of a function.
+ * C has no conversion between function pointers and object pointers, so that a function pointer
+ * cannot be passed to %p. Instead, the bytes of the pointer object are printed, the most significant
+ * one first on a little-endian machine. */
+void zFuncPtrFPrint(FILE *fp, void (* func)(void))
+{
+  const unsigned char *ptr;
+  size_t i;
+
+  ptr = (const unsigned char *)&func;
+  fprintf( fp, "0x" );
+  if( endian_check() == Z_ENDIAN_LITTLE ){
+    for( i=sizeof(func); i>0; i-- ) fprintf( fp, "%02x", ptr[i-1] );
+  } else{
+    for( i=0; i<sizeof(func); i++ ) fprintf( fp, "%02x", ptr[i] );
+  }
 }
 #endif /* __KERNEL__ */

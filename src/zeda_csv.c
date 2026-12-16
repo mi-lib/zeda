@@ -127,7 +127,7 @@ zCSV *zCSVOpen(zCSV *csv, char filename[])
   if( !( csv->fp = zOpenFile( filename, (char *)"csv", (char *)"rt" ) ) )
     return NULL;
   for( csv->nl=0; fgets( csv->buf, BUFSIZ, csv->fp ); )
-    if( csv->buf[0] != '\%' ) csv->nl++;
+    if( csv->buf[0] != '%' ) csv->nl++;
   if( !( csv->pos = zAlloc( fpos_t, csv->nl ) ) ){
     ZALLOCERROR();
     return NULL;
@@ -139,7 +139,7 @@ zCSV *zCSVOpen(zCSV *csv, char filename[])
       ZRUNERROR( ZEDA_ERR_CSV_INVALID );
       return NULL;
     }
-    if( csv->buf[0] != '\%' ) i++;
+    if( csv->buf[0] != '%' ) i++;
   }
   _zCSVCountField( csv );
   memset( csv->buf, 0, BUFSIZ ); /* clear internal buffer */

@@ -363,6 +363,20 @@ __ZEDA_EXPORT char *zI2AFill(int val, int size, char pat, char *buf);
 __ZEDA_EXPORT char *zI2AOrdinal(int val, char *buf, size_t size);
 #endif /* __KERNEL__ */
 
+#ifndef __KERNEL__
+/*! \brief print the address of a function.
+ *
+ * zFuncPtrFPrint() prints the address that a function pointer \a func
+ * points to in hexadecimal to the file \a fp. zFuncPtrPrint() prints
+ * it out to the standard output.
+ * A pointer to a function of any type can be given with a cast to
+ * void (*)(void), e.g. zFuncPtrPrint( (void (*)(void))f ). Note that a
+ * function pointer cannot be printed with %p of printf() in standard C.
+ */
+__ZEDA_EXPORT void zFuncPtrFPrint(FILE *fp, void (* func)(void));
+#define zFuncPtrPrint(func) zFuncPtrFPrint( stdout, func )
+#endif /* __KERNEL__ */
+
 /*! \} */
 
 __END_DECLS

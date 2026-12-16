@@ -470,7 +470,11 @@ void ZTKPrpFPrint(FILE *fp, const ZTKPrp *prp, size_t prpnum)
   uint i;
 
   for( i=0; i<prpnum; i++ ){
-    fprintf( fp, "property of field %s (%d)\tevaluator: %p\tgenerator: %p\n", prp[i].str, prp[i].num, prp[i]._eval, prp[i]._fprint );
+    fprintf( fp, "property of field %s (%d)\tevaluator: ", prp[i].str, prp[i].num );
+    zFuncPtrFPrint( fp, (void (*)(void))prp[i]._eval );
+    fprintf( fp, "\tgenerator: " );
+    zFuncPtrFPrint( fp, (void (*)(void))prp[i]._fprint );
+    fprintf( fp, "\n" );
   }
 }
 

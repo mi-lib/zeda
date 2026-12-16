@@ -1,3 +1,8 @@
+2026.12.17. Added a test of zFuncPtrFPrint. [test]
+2026.12.17. Modified ZTKPrpFPrint to print function pointers with zFuncPtrFPrint. [zeda_ztk]
+2026.12.17. Added zFuncPtrFPrint and zFuncPtrPrint to print the address of a function. [zeda_misc]
+2026.12.17. Cast pointers to void pointers passed to an escape sequence %p in zListCellFPrint. [zeda_list]
+2026.12.17. Fixed an undefined escape sequence '\%' to '%' in zCSVOpen. [zeda_csv]
 2026.12.17. Added test/binfile_cpp_test of the methods of zBinFile in C++. [test]
 2026.12.17. Added methods of zBinFile for C++. [zeda_binfile]
 2026.12.17. Added tests of zBinFileOpenMem, zBinFileRewind, zBinFileMemBuf, and zBinFileMemSize in test/binfile_test. [test]

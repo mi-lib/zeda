@@ -298,6 +298,33 @@ void assert_file_open_null(void)
   zAssert( zFileOpenNull, result );
 }
 
+void assert_funcptr_fprint(void)
+{
+  void (* func)(void);
+  unsigned long val;
+  char buf[BUFSIZ], expected[BUFSIZ];
+  FILE *fp;
+  bool result = true;
+
+  func = (void (*)(void))assert_funcptr_fprint;
+  if( sizeof(func) != sizeof(val) ){
+    eprintf( "size of a function pointer differs from that of unsigned long, skipped.\n" );
+    return;
+  }
+  memcpy( &val, &func, sizeof(val) );
+  sprintf( expected, "0x%0*lx", (int)sizeof(val)*2, val );
+  if( !( fp = fopen( "misc_test_funcptr.txt", "w+" ) ) ){
+    zAssert( zFuncPtrFPrint, false );
+    return;
+  }
+  zFuncPtrFPrint( fp, func );
+  rewind( fp );
+  if( !fgets( buf, BUFSIZ, fp ) || strcmp( buf, expected ) != 0 ) result = false;
+  fclose( fp );
+  remove( "misc_test_funcptr.txt" );
+  zAssert( zFuncPtrFPrint, result );
+}
+
 int main(void)
 {
   zRandInit();
@@ -313,5 +340,6 @@ int main(void)
   assert_i2a();
   assert_f2a();
   assert_i2a_ordinal();
+  assert_funcptr_fprint();
   return EXIT_SUCCESS;
 }
