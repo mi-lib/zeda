@@ -123,10 +123,75 @@ ZEDA_BINFILE_DEF_FWRITE_REV_TYPE( double, 64 )
 
 /* binary-file manipulator */
 
+/* the initial capacity of a buffer on memory. */
+#define ZBINFILE_MEM_CAPACITY_MIN 256
+
+/* read n elements of size bytes from a file or a buffer on memory. */
+static size_t _zBinFileRawFRead(zBinFile *bf, void *ptr, size_t size, size_t n)
+{
+  size_t n_avail;
+
+  if( bf->_fp ) return fread( ptr, size, n, bf->_fp );
+  if( !zArrayIsAllocated( &bf->_buf ) || size == 0 ) return 0;
+  if( ( n_avail = (size_t)( zArraySize(&bf->_buf) - bf->_pos ) / size ) < n ) n = n_avail;
+  memcpy( ptr, zArrayBuf(&bf->_buf) + bf->_pos, size * n );
+  bf->_pos += (int)( size * n );
+  return n;
+}
+
+/* write n elements of size bytes to a file or a buffer on memory. */
+static size_t _zBinFileRawFWrite(zBinFile *bf, const void *ptr, size_t size, size_t n)
+{
+  int pos_next;
+
+  if( bf->_fp ) return fwrite( ptr, size, n, bf->_fp );
+  if( !zArrayIsAllocated( &bf->_buf ) || size == 0 || n == 0 ) return 0;
+  if( n > (size_t)( INT_MAX - bf->_pos ) / size ){
+    ZRUNERROR( ZEDA_ERR_ZBD_MEM_TOOLARGE );
+    return 0;
+  }
+  if( ( pos_next = bf->_pos + (int)( size * n ) ) > zArraySize(&bf->_buf) ){
+    zArrayExpand( &bf->_buf, byte, pos_next );
+    if( zArraySize(&bf->_buf) != pos_next ) return 0;
+  }
+  memcpy( zArrayBuf(&bf->_buf) + bf->_pos, ptr, size * n );
+  bf->_pos = pos_next;
+  return n;
+}
+
+/* read and write an integer of bit bits as it is or with the byte order reversed. */
+#define ZBINFILE_DEF_RAW_INT_FREAD( bit ) \
+static size_t _zBinFileInt##bit##FRead(zBinFile *bf, int##bit##_t *val){\
+  return _zBinFileRawFRead( bf, val, sizeof(int##bit##_t), 1 );\
+}\
+static size_t _zBinFileInt##bit##FReadRev(zBinFile *bf, int##bit##_t *val){\
+  int##bit##_t __tmp;\
+  if( _zBinFileRawFRead( bf, &__tmp, sizeof(int##bit##_t), 1 ) < 1 ) return 0;\
+  *val = endian_reverse##bit( __tmp );\
+  return 1;\
+}
+
+#define ZBINFILE_DEF_RAW_INT_FWRITE( bit ) \
+static size_t _zBinFileInt##bit##FWrite(zBinFile *bf, int##bit##_t *val){\
+  return _zBinFileRawFWrite( bf, val, sizeof(int##bit##_t), 1 );\
+}\
+static size_t _zBinFileInt##bit##FWriteRev(zBinFile *bf, int##bit##_t *val){\
+  int##bit##_t __tmp;\
+  __tmp = endian_reverse##bit( *val );\
+  return _zBinFileRawFWrite( bf, &__tmp, sizeof(int##bit##_t), 1 );\
+}
+
+ZBINFILE_DEF_RAW_INT_FREAD(  16 )
+ZBINFILE_DEF_RAW_INT_FWRITE( 16 )
+ZBINFILE_DEF_RAW_INT_FREAD(  32 )
+ZBINFILE_DEF_RAW_INT_FWRITE( 32 )
+ZBINFILE_DEF_RAW_INT_FREAD(  64 )
+ZBINFILE_DEF_RAW_INT_FWRITE( 64 )
+
 #define ZBINFILE_DEF_INT_FREAD( bit, type ) \
 static size_t _zBinFile_##type##_fread##bit(zBinFile *bf, type *val){\
   int##bit##_t __tmp;\
-  if( bf->_fread_int##bit( bf->_fp, &__tmp ) < 1 ) return 0;\
+  if( bf->_fread_int##bit( bf, &__tmp ) < 1 ) return 0;\
   *val = __tmp;\
   return 1;\
 }
@@ -135,7 +200,7 @@ static size_t _zBinFile_##type##_fread##bit(zBinFile *bf, type *val){\
 static size_t _zBinFile_##type##_fwrite##bit(zBinFile *bf, type val){\
   int##bit##_t __tmp;\
   __tmp = val;\
-  return bf->_fwrite_int##bit( bf->_fp, &__tmp );\
+  return bf->_fwrite_int##bit( bf, &__tmp );\
 }
 
 ZBINFILE_DEF_INT_FREAD(  16, int )
@@ -152,11 +217,13 @@ ZBINFILE_DEF_INT_FWRITE( 32, long )
 ZBINFILE_DEF_INT_FREAD(  64, long )
 ZBINFILE_DEF_INT_FWRITE( 64, long )
 
-size_t zBinFileByteFRead(zBinFile *bf, byte *val){ return fread( val, sizeof(byte), 1, bf->_fp ); }
-size_t zBinFileByteFWrite(zBinFile *bf, byte val){ return fwrite_byte( bf->_fp, val ); }
+size_t zBinFileByteFRead(zBinFile *bf, byte *val){ return _zBinFileRawFRead( bf, val, sizeof(byte), 1 ); }
+size_t zBinFileByteFWrite(zBinFile *bf, byte val){ return _zBinFileRawFWrite( bf, &val, sizeof(byte), 1 ); }
 
 bool zBinFileOpen(zBinFile *bf, const char *filename, const char *mode)
 {
+  zArrayInit( &bf->_buf );
+  bf->_pos = 0;
   if( !( bf->_fp = fopen( filename, mode ) ) ){
     ZOPENERROR( filename );
     return false;
@@ -164,14 +231,39 @@ bool zBinFileOpen(zBinFile *bf, const char *filename, const char *mode)
   return true;
 }
 
+bool zBinFileOpenMem(zBinFile *bf)
+{
+  bf->_fp = NULL;
+  bf->_pos = 0;
+  zArrayAlloc( &bf->_buf, byte, ZBINFILE_MEM_CAPACITY_MIN );
+  if( !zArrayIsAllocated( &bf->_buf ) ) return false;
+  zArraySetSize( &bf->_buf, 0 );
+  return true;
+}
+
+void zBinFileRewind(zBinFile *bf)
+{
+  if( bf->_fp )
+    rewind( bf->_fp );
+  else
+    bf->_pos = 0;
+}
+
 int zBinFileClose(zBinFile *bf)
 {
   int ret;
 
-  if( !bf->_fp ) return EOF;
-  ret = fclose( bf->_fp );
-  bf->_fp = NULL;
-  return ret;
+  if( bf->_fp ){
+    ret = fclose( bf->_fp );
+    bf->_fp = NULL;
+    return ret;
+  }
+  if( zArrayIsAllocated( &bf->_buf ) ){
+    zArrayFree( &bf->_buf );
+    bf->_pos = 0;
+    return 0;
+  }
+  return EOF;
 }
 
 /* check if the endian type of a file is the same with that of the current architecture. */
@@ -223,13 +315,13 @@ bool zBinFileHeaderFRead(zBinFile *bf)
 
   /* check if the file is ZBD */
   id_len = strlen( ZBINFILE_ID );
-  if( fread( id, sizeof(char), id_len, bf->_fp ) < id_len ||
+  if( _zBinFileRawFRead( bf, id, sizeof(char), id_len ) < id_len ||
       strncmp( id, ZBINFILE_ID, id_len ) != 0 ){
     ZRUNERROR( ZEDA_ERR_NOT_ZBD );
     return false;
   }
   /* check endian */
-  if( fread( checker, sizeof(uint8_t), ZBINFILE_ENDIAN_CHECKER_SIZE, bf->_fp ) < ZBINFILE_ENDIAN_CHECKER_SIZE ){
+  if( _zBinFileRawFRead( bf, checker, sizeof(uint8_t), ZBINFILE_ENDIAN_CHECKER_SIZE ) < ZBINFILE_ENDIAN_CHECKER_SIZE ){
     ZRUNERROR( ZEDA_ERR_ENDIAN_CHK_NOT_FOUND );
     return false;
   }
@@ -238,24 +330,24 @@ bool zBinFileHeaderFRead(zBinFile *bf)
     return false;
   }
   if( _zBinFileEndianIsSame( bf ) ){
-    bf->_fread_int16 = fread_int16;
-    bf->_fread_int32 = fread_int32;
-    bf->_fread_int64 = fread_int64;
+    bf->_fread_int16 = _zBinFileInt16FRead;
+    bf->_fread_int32 = _zBinFileInt32FRead;
+    bf->_fread_int64 = _zBinFileInt64FRead;
   } else{
-    bf->_fread_int16 = fread_int16_rev;
-    bf->_fread_int32 = fread_int32_rev;
-    bf->_fread_int64 = fread_int64_rev;
+    bf->_fread_int16 = _zBinFileInt16FReadRev;
+    bf->_fread_int32 = _zBinFileInt32FReadRev;
+    bf->_fread_int64 = _zBinFileInt64FReadRev;
   }
   /* read version and byte sizes of some types */
-  if( bf->_fread_int16( bf->_fp, &bf->version ) < 1 ){
+  if( bf->_fread_int16( bf, &bf->version ) < 1 ){
     ZRUNERROR( ZEDA_ERR_VERSION_NOT_FOUND );
     return false;
   }
-  if( bf->_fread_int16( bf->_fp, &bf->_size_int ) < 1 ){
+  if( bf->_fread_int16( bf, &bf->_size_int ) < 1 ){
     ZRUNERROR( ZEDA_ERR_INTSIZ_NOT_FOUND );
     return false;
   }
-  if( bf->_fread_int16( bf->_fp, &bf->_size_long ) < 1 ){
+  if( bf->_fread_int16( bf, &bf->_size_long ) < 1 ){
     ZRUNERROR( ZEDA_ERR_LNGSIZ_NOT_FOUND );
     return false;
   }
@@ -304,20 +396,20 @@ size_t zBinFileHeaderFWrite(zBinFile *bf)
     ZRUNWARN( ZEDA_WARN_ENDIAN_NOT_SUPPORTED );
     return 0;
   }
-  header_size += fwrite( ZBINFILE_ID, sizeof(char), strlen(ZBINFILE_ID), bf->_fp );
-  header_size += fwrite( checker, sizeof(uint8_t), ZBINFILE_ENDIAN_CHECKER_SIZE, bf->_fp );
+  header_size += _zBinFileRawFWrite( bf, ZBINFILE_ID, sizeof(char), strlen(ZBINFILE_ID) );
+  header_size += _zBinFileRawFWrite( bf, checker, sizeof(uint8_t), ZBINFILE_ENDIAN_CHECKER_SIZE );
   if( _zBinFileEndianIsSame( bf ) ){
-    bf->_fwrite_int16 = fwrite_int16;
-    bf->_fwrite_int32 = fwrite_int32;
-    bf->_fwrite_int64 = fwrite_int64;
+    bf->_fwrite_int16 = _zBinFileInt16FWrite;
+    bf->_fwrite_int32 = _zBinFileInt32FWrite;
+    bf->_fwrite_int64 = _zBinFileInt64FWrite;
   } else{
-    bf->_fwrite_int16 = fwrite_int16_rev;
-    bf->_fwrite_int32 = fwrite_int32_rev;
-    bf->_fwrite_int64 = fwrite_int64_rev;
+    bf->_fwrite_int16 = _zBinFileInt16FWriteRev;
+    bf->_fwrite_int32 = _zBinFileInt32FWriteRev;
+    bf->_fwrite_int64 = _zBinFileInt64FWriteRev;
   }
-  header_size += bf->_fwrite_int16( bf->_fp, &bf->version ) * sizeof(int16_t);
-  header_size += bf->_fwrite_int16( bf->_fp, &bf->_size_int ) * sizeof(int16_t);
-  header_size += bf->_fwrite_int16( bf->_fp, &bf->_size_long ) * sizeof(int16_t);
+  header_size += bf->_fwrite_int16( bf, &bf->version ) * sizeof(int16_t);
+  header_size += bf->_fwrite_int16( bf, &bf->_size_int ) * sizeof(int16_t);
+  header_size += bf->_fwrite_int16( bf, &bf->_size_long ) * sizeof(int16_t);
   if( header_size < strlen(ZBINFILE_ID) + ZBINFILE_ENDIAN_CHECKER_SIZE + sizeof(int16_t) * 3 ) return 0;
   /* assign writers of int and long */
   switch( bf->_size_int ){
@@ -345,7 +437,7 @@ size_t zBinFileHeaderFWrite(zBinFile *bf)
 
 size_t zBinFileFloatFRead(zBinFile *bf, float *val){
   int32_t tmp;
-  if( bf->_fread_int32( bf->_fp, &tmp ) < 1 ) return 0;
+  if( bf->_fread_int32( bf, &tmp ) < 1 ) return 0;
   memcpy( val, &tmp, sizeof(float) );
   return 1;
 }
@@ -353,12 +445,12 @@ size_t zBinFileFloatFRead(zBinFile *bf, float *val){
 size_t zBinFileFloatFWrite(zBinFile *bf, float val){
   int32_t tmp;
   memcpy( &tmp, &val, sizeof(float) );
-  return bf->_fwrite_int32( bf->_fp, &tmp );
+  return bf->_fwrite_int32( bf, &tmp );
 }
 
 size_t zBinFileDoubleFRead(zBinFile *bf, double *val){
   int64_t tmp;
-  if( bf->_fread_int64( bf->_fp, &tmp ) < 1 ) return 0;
+  if( bf->_fread_int64( bf, &tmp ) < 1 ) return 0;
   memcpy( val, &tmp, sizeof(double) );
   return 1;
 }
@@ -366,7 +458,7 @@ size_t zBinFileDoubleFRead(zBinFile *bf, double *val){
 size_t zBinFileDoubleFWrite(zBinFile *bf, double val){
   int64_t tmp;
   memcpy( &tmp, &val, sizeof(double) );
-  return bf->_fwrite_int64( bf->_fp, &tmp );
+  return bf->_fwrite_int64( bf, &tmp );
 }
 
 /* array readers / writers */
@@ -388,7 +480,7 @@ static size_t _zBinFileArrayFRead(zBinFile *bf, void *buf, size_t size, size_t n
 {
   size_t n_read;
 
-  n_read = fread( buf, size, n, bf->_fp );
+  n_read = _zBinFileRawFRead( bf, buf, size, n );
   if( !_zBinFileEndianIsSame( bf ) )
     _zBinFileReverseBytes( (uint8_t *)buf, size, n_read );
   return n_read;
@@ -404,12 +496,12 @@ static size_t _zBinFileArrayFWrite(zBinFile *bf, const void *buf, size_t size, s
   size_t n_chunk, n_written, count = 0;
 
   if( _zBinFileEndianIsSame( bf ) )
-    return fwrite( buf, size, n, bf->_fp );
+    return _zBinFileRawFWrite( bf, buf, size, n );
   for( p=(const uint8_t *)buf; n>0; n-=n_chunk, p+=n_chunk*size ){
     if( ( n_chunk = ZBINFILE_ARRAY_BUFSIZ / size ) > n ) n_chunk = n;
     memcpy( tmp, p, n_chunk*size );
     _zBinFileReverseBytes( tmp, size, n_chunk );
-    count += ( n_written = fwrite( tmp, size, n_chunk, bf->_fp ) );
+    count += ( n_written = _zBinFileRawFWrite( bf, tmp, size, n_chunk ) );
     if( n_written < n_chunk ) break;
   }
   return count;

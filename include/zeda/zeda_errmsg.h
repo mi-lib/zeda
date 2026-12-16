@@ -60,6 +60,7 @@
 #define ZEDA_ERR_VERSION_NOT_FOUND         "version info not found."
 #define ZEDA_ERR_INTSIZ_NOT_FOUND          "size of int not found."
 #define ZEDA_ERR_LNGSIZ_NOT_FOUND          "size of long not found."
+#define ZEDA_ERR_ZBD_MEM_TOOLARGE          "too large data to write to a ZBD buffer on memory."
 #define ZEDA_ERR_UNKNOWN_ENDIAN            "unknown endian."
 
 #define ZEDA_ERR_EMPTY_STRING              "empty string"

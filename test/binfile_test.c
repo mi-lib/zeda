@@ -341,6 +341,72 @@ bool assert_binfile_IO(zBinFile *bf)
   return ret && binfile_check( ival_src, ival_out, lval_src, lval_out, fval_src, fval_out, dval_src, dval_out );
 }
 
+/* write the given values to a ZBD file or a buffer on memory. */
+void binfile_write_values(zBinFile *bf, int ival[], long lval[], float fval[], double dval[])
+{
+  int i;
+
+  for( i=0; i<N; i++ ) zBinFileIntFWrite( bf, ival[i] );
+  for( i=0; i<N; i++ ) zBinFileLongFWrite( bf, lval[i] );
+  for( i=0; i<N; i++ ) zBinFileFloatFWrite( bf, fval[i] );
+  for( i=0; i<N; i++ ) zBinFileDoubleFWrite( bf, dval[i] );
+}
+
+/* check if the contents of a buffer on memory are the same with those of a file. */
+bool binfile_mem_equal_file(zBinFile *bf, const char *filename)
+{
+  FILE *fp;
+  byte *buf;
+  long size;
+  bool ret = false;
+
+  if( !( fp = fopen( filename, "rb" ) ) ) return false;
+  fseek( fp, 0, SEEK_END );
+  size = ftell( fp );
+  rewind( fp );
+  if( size == zBinFileMemSize(bf) && ( buf = zAlloc( byte, size ) ) ){
+    ret = fread( buf, 1, size, fp ) == (size_t)size && memcmp( buf, zBinFileMemBuf(bf), size ) == 0;
+    zFree( buf );
+  }
+  fclose( fp );
+  return ret;
+}
+
+bool assert_binfile_mem_IO(zBinFile *bf)
+{
+  int ival_src[N], ival_out[N];
+  long lval_src[N], lval_out[N];
+  float fval_src[N], fval_out[N];
+  double dval_src[N], dval_out[N];
+  zBinFile fbf;
+  bool ret = true;
+
+  if( !zBinFileOpenMem( bf ) || zBinFileMemSize(bf) != 0 ) return false;
+  zBinFileHeaderFWrite( bf );
+  binfile_write_test( bf, ival_src, lval_src, fval_src, dval_src );
+  /* the same bytes as a file */
+  zBinFileInfoSet( &fbf, bf->version, bf->_endian_type, bf->_size_int, bf->_size_long );
+  zBinFileOpen( &fbf, TEST_ZBD_FILE, "wb" );
+  zBinFileHeaderFWrite( &fbf );
+  binfile_write_values( &fbf, ival_src, lval_src, fval_src, dval_src );
+  zBinFileClose( &fbf );
+  if( !binfile_mem_equal_file( bf, TEST_ZBD_FILE ) ) ret = false;
+  unlink( TEST_ZBD_FILE );
+  /* read after rewinding */
+  zBinFileRewind( bf );
+  if( !zBinFileHeaderFRead( bf ) ) ret = false;
+  if( !binfile_read_test( bf, ival_out, lval_out, fval_out, dval_out ) ) ret = false;
+  if( !binfile_check( ival_src, ival_out, lval_src, lval_out, fval_src, fval_out, dval_src, dval_out ) ) ret = false;
+  /* read again */
+  zBinFileRewind( bf );
+  if( !zBinFileHeaderFRead( bf ) ) ret = false;
+  if( !binfile_read_test( bf, ival_out, lval_out, fval_out, dval_out ) ) ret = false;
+  /* the buffer is freed */
+  if( zBinFileClose( bf ) != 0 || zBinFileMemBuf(bf) != NULL || zBinFileMemSize(bf) != 0 ) ret = false;
+  if( zBinFileClose( bf ) != EOF ) ret = false;
+  return ret;
+}
+
 bool assert_binfile_version(zBinFile *bf)
 {
   int16_t version_src;
@@ -408,6 +474,52 @@ bool assert_binfile_array_IO(zBinFile *bf)
   return ret;
 }
 
+bool assert_binfile_mem_array_IO(zBinFile *bf)
+{
+  int ival_src[NA], ival_out[NA];
+  float fval_src[NA], fval_out[NA];
+  double dval_src[NA], dval_out[NA];
+  zBinFile fbf;
+  int i;
+  bool ret = true;
+
+  for( i=0; i<NA; i++ ){
+    ival_src[i] = zRandI( -32767, 32767 );
+    fval_src[i] = zRandF( -1.0e10, 1.0e10 );
+    dval_src[i] = zRandF( -1.0e10, 1.0e10 );
+  }
+  /* the buffer is expanded from the initial capacity */
+  zBinFileOpenMem( bf );
+  zBinFileHeaderFWrite( bf );
+  if( zBinFileIntArrayFWrite( bf, ival_src, NA ) != NA ||
+      zBinFileFloatArrayFWrite( bf, fval_src, NA ) != NA ||
+      zBinFileDoubleArrayFWrite( bf, dval_src, NA ) != NA ) ret = false;
+  /* the same bytes as a file */
+  zBinFileInfoSet( &fbf, bf->version, bf->_endian_type, bf->_size_int, bf->_size_long );
+  zBinFileOpen( &fbf, TEST_ZBD_FILE, "wb" );
+  zBinFileHeaderFWrite( &fbf );
+  zBinFileIntArrayFWrite( &fbf, ival_src, NA );
+  zBinFileFloatArrayFWrite( &fbf, fval_src, NA );
+  zBinFileDoubleArrayFWrite( &fbf, dval_src, NA );
+  zBinFileClose( &fbf );
+  if( !binfile_mem_equal_file( bf, TEST_ZBD_FILE ) ) ret = false;
+  unlink( TEST_ZBD_FILE );
+  /* read */
+  zBinFileRewind( bf );
+  zBinFileHeaderFRead( bf );
+  if( zBinFileIntArrayFRead( bf, ival_out, NA ) != NA ||
+      zBinFileFloatArrayFRead( bf, fval_out, NA ) != NA ) ret = false;
+  /* fewer values than requested */
+  if( zBinFileDoubleArrayFRead( bf, dval_out, NA / 2 ) != NA / 2 ||
+      zBinFileDoubleArrayFRead( bf, dval_out + NA / 2, NA ) != NA / 2 ) ret = false;
+  /* no more data */
+  if( zBinFileDoubleArrayFRead( bf, dval_out, 1 ) != 0 ) ret = false;
+  zBinFileClose( bf );
+  for( i=0; i<NA; i++ )
+    if( ival_src[i] != ival_out[i] || fval_src[i] != fval_out[i] || dval_src[i] != dval_out[i] ) ret = false;
+  return ret;
+}
+
 /* a ZBD file written byte by byte: version 1, 4-byte int, 8-byte long, then an int -2, a float 1.5 and a double -0.25. */
 static const uint8_t zbd_little[] = {
   'Z', 'B', 'D', ' ', 0xaa, 0xbb, 0xcc, 0xdd, 0x01, 0x00, 0x04, 0x00, 0x08, 0x00,
@@ -459,6 +571,55 @@ bool assert_binfile_bytes(const uint8_t *bytes, size_t size, int16_t endian_type
   return ret;
 }
 
+/* read and write a ZBD data on memory written byte by byte. */
+bool assert_binfile_mem_bytes(const uint8_t *bytes, size_t size, int16_t endian_type)
+{
+  zBinFile bf;
+  int ival = -2;
+  float fval = 1.5;
+  double dval = -0.25;
+  bool ret = true;
+
+  zBinFileInfoSet( &bf, 1, endian_type, 4, 8 );
+  zBinFileOpenMem( &bf );
+  if( zBinFileHeaderFWrite( &bf ) != 14 ) ret = false;
+  zBinFileIntArrayFWrite( &bf, &ival, 1 );
+  zBinFileFloatArrayFWrite( &bf, &fval, 1 );
+  zBinFileDoubleArrayFWrite( &bf, &dval, 1 );
+  if( zBinFileMemSize(&bf) != (int)size || memcmp( zBinFileMemBuf(&bf), bytes, size ) != 0 ) ret = false;
+  ival = 0; fval = dval = 0;
+  bf._endian_type = Z_ENDIAN_UNKNOWN;
+  zBinFileRewind( &bf );
+  if( !zBinFileHeaderFRead( &bf ) || bf._endian_type != endian_type ) ret = false;
+  if( zBinFileIntFRead( &bf, &ival ) != 1 || ival != -2 ) ret = false;
+  if( zBinFileFloatFRead( &bf, &fval ) != 1 || fval != 1.5 ) ret = false;
+  if( zBinFileDoubleFRead( &bf, &dval ) != 1 || dval != -0.25 ) ret = false;
+  zBinFileClose( &bf );
+  return ret;
+}
+
+/* rewind a file. */
+bool assert_binfile_rewind(void)
+{
+  zBinFile bf;
+  int ival;
+  bool ret = true;
+
+  zBinFileInfoSetThis( &bf );
+  zBinFileOpen( &bf, TEST_ZBD_FILE, "wb" );
+  zBinFileHeaderFWrite( &bf );
+  zBinFileIntFWrite( &bf, 7 );
+  zBinFileClose( &bf );
+  zBinFileOpen( &bf, TEST_ZBD_FILE, "rb" );
+  if( !zBinFileHeaderFRead( &bf ) || zBinFileIntFRead( &bf, &ival ) != 1 || ival != 7 ) ret = false;
+  zBinFileRewind( &bf );
+  ival = 0;
+  if( !zBinFileHeaderFRead( &bf ) || zBinFileIntFRead( &bf, &ival ) != 1 || ival != 7 ) ret = false;
+  zBinFileClose( &bf );
+  unlink( TEST_ZBD_FILE );
+  return ret;
+}
+
 int main(int argc, char *argv[])
 {
   zBinFile bf;
@@ -494,6 +655,18 @@ int main(int argc, char *argv[])
 
   zBinFileInfoSet( &bf, 1, Z_ENDIAN_LITTLE, 2, 4 );
   zAssert( zBinFile (little endian: 16bit int: 32bit long), assert_binfile_IO( &bf ) );
+
+  zAssert( zBinFileRewind (file), assert_binfile_rewind() );
+  zAssert( zBinFileOpenMem (little endian bytes), assert_binfile_mem_bytes( zbd_little, sizeof(zbd_little), Z_ENDIAN_LITTLE ) );
+  zAssert( zBinFileOpenMem (big endian bytes), assert_binfile_mem_bytes( zbd_big, sizeof(zbd_big), Z_ENDIAN_BIG ) );
+  zBinFileInfoSetThis( &bf );
+  zAssert( zBinFileOpenMem (default), assert_binfile_mem_IO( &bf ) );
+  zBinFileInfoSet( &bf, 1, Z_ENDIAN_BIG, 2, 4 );
+  zAssert( zBinFileOpenMem (big endian: 16bit int: 32bit long), assert_binfile_mem_IO( &bf ) );
+  zBinFileInfoSetThis( &bf );
+  zAssert( zBinFileOpenMem + zBinFileArrayFRead/FWrite (default), assert_binfile_mem_array_IO( &bf ) );
+  zBinFileInfoSet( &bf, 1, Z_ENDIAN_BIG, 2, 8 );
+  zAssert( zBinFileOpenMem + zBinFileArrayFRead/FWrite (big endian: 16bit int), assert_binfile_mem_array_IO( &bf ) );
 
   return 0;
 }
