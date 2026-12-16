@@ -1,6 +1,6 @@
-2026.12.17. Added a test of the methods of zBinFile in C++. [binfile_cpp_test]
+2026.12.17. Added test/binfile_cpp_test of the methods of zBinFile in C++. [test]
 2026.12.17. Added methods of zBinFile for C++. [zeda_binfile]
-2026.12.17. Added tests of zBinFileOpenMem, zBinFileRewind, zBinFileMemBuf and zBinFileMemSize. [binfile_test]
+2026.12.17. Added tests of zBinFileOpenMem, zBinFileRewind, zBinFileMemBuf, and zBinFileMemSize in test/binfile_test. [test]
 2026.12.17. Modified zBinFileClose to free the buffer of a ZBD data on memory. [zeda_binfile]
 2026.12.17. Added zBinFileOpenMem, zBinFileRewind, zBinFileMemBuf, and zBinFileMemSize to read and write a ZBD data on a buffer on memory instead of a file. [zeda_binfile]
 2026.12.17. Modified zBinFileOpen to initialize the buffer on memory. [zeda_binfile]
