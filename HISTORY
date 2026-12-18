@@ -1,3 +1,4 @@
+2026.12.18. Included new, utility, stdexcept, and string in zeda_defs.h for C++. [zeda_defs]
 2026.12.17. Added a test of zFuncPtrFPrint. [test]
 2026.12.17. Modified ZTKPrpFPrint to print function pointers with zFuncPtrFPrint. [zeda_ztk]
 2026.12.17. Added zFuncPtrFPrint and zFuncPtrPrint to print the address of a function. [zeda_misc]

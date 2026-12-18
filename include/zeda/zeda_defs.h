@@ -36,6 +36,10 @@
 # ifdef __cplusplus
 #  include <iostream>
 #  include <fstream>
+#  include <new>
+#  include <utility>
+#  include <stdexcept>
+#  include <string>
 #  include <cstdio>
 #  include <cstdlib>
 #  include <cstring>
