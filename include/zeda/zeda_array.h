@@ -20,10 +20,10 @@ __BEGIN_DECLS
 
 /*! \brief mode of the buffer of an array.
  *
- * ZEDA_ARRAY_NONE: no buffer is assigned (initialized by zArrayInit() or zArray2Init()).
+ * ZEDA_ARRAY_NONE: no buffer is assigned (initialized by zArrayInit(), zArray2Init() or zArrayNInit()).
  * ZEDA_ARRAY_ALLOCATED: the buffer is allocated by the array itself (zArrayAlloc(), zArrayClone(), etc.),
- * and is freed by zArrayFree() or zArray2Free() (and the destructor in C++).
- * ZEDA_ARRAY_BORROWED: the buffer is borrowed from outside (zArrayAssign() or zArray2Assign()). It is
+ * and is freed by zArrayFree(), zArray2Free() or zArrayNFree() (and the destructor in C++).
+ * ZEDA_ARRAY_BORROWED: the buffer is borrowed from outside (zArrayAssign(), zArray2Assign(), zArrayNAssign(), etc.). It is
  * neither freed nor reallocated by the array. An operation which needs to reallocate it fails.
  */
 typedef enum{
@@ -700,6 +700,355 @@ typedef struct{ \
   if( zArray2IsAllocated(array) ) _zFree( zArray2Buf(array) );\
   zArray2Init( array );\
 } while(0)
+
+/*! \} */
+
+/* ********************************************************** */
+/*! \defgroup arrayn universal array operations of an arbitrary rank.
+ * \{ *//* ************************************************** */
+
+/*! \def ZEDA_DEF_ARRAY_N_CLASS(array_t,cell_t)
+ * \brief generate array class of an arbitrary rank.
+ *
+ * A macro ZEDA_DEF_ARRAY_N_CLASS() can generate a new array class of an arbitrary rank,
+ * which consists of the mode of the buffer (see zArrayMode), the rank, the size, the capacity
+ * and the stride of each axis, and the pointer to the array buffer.
+ * \a array_t is the class name to be defined.
+ * \a cell_t is the class name of the data to be arrayed.
+ *
+ * Elements are stored in the row-major order. The stride of an axis is the distance between
+ * adjacent elements along the axis counted in elements. The strides of an array allocated by
+ * zArrayNAlloc() are determined from the capacities, so that the last axis is contiguous and the
+ * size of each axis can be increased up to the capacity without moving the other elements.
+ * An array of rank 0 has one element.
+ *
+ * The sizes, the capacities and the strides are always allocated by the array itself, even if
+ * the buffer is borrowed. Hence, an array has to be freed by zArrayNFree() (or the destructor
+ * in C++) whatever the mode is.
+ * An empty array (ZEDA_ARRAY_NONE) has rank 0 and no element.
+ *
+ * Every operation that makes an array (zArrayNAlloc(), zArrayNAllocCapacity(), zArrayNAllocList(),
+ * zArrayNClone(), zArrayNAssign(), zArrayNAssignContiguous(), zArrayNSelect() and zArrayNSlice())
+ * frees the previous contents of the destination. Hence, the destination has to be initialized
+ * by zArrayNInit() (or the constructor in C++) or zero-cleared in advance.
+ *
+ * In C++, the array is allocated by the constructor array_t(int _rank, const int _size[]),
+ * borrows a buffer by the constructor array_t(int _rank, const int _size[], const int _stride[],
+ * cell_t *_buf), and is freed by the destructor.
+ * The copy constructor and the copy assignment are not available.
+ */
+#ifdef __cplusplus
+#define ZEDA_DEF_ARRAY_N_CLASS(array_t,cell_t) \
+struct array_t{ \
+  zArrayMode mode; \
+  int rank; \
+  int *size; \
+  int *capacity; \
+  int *stride; \
+  cell_t *buf; \
+  array_t() : mode{ZEDA_ARRAY_NONE}, rank{0}, size{NULL}, capacity{NULL}, stride{NULL}, buf{NULL} {} \
+  array_t(int _rank, const int _size[]) : array_t() { zArrayNAlloc( this, _rank, _size ); } \
+  array_t(int _rank, const int _size[], const int _stride[], cell_t *_buf) : array_t() { zArrayNAssign( this, _rank, _size, _stride, _buf ); } \
+  array_t(const array_t &) = delete; \
+  array_t &operator=(const array_t &) = delete; \
+  ~array_t(){ zArrayNFree( this ); } \
+  array_t *init(){ zArrayNInit( this ); return this; } \
+  array_t *alloc(int _rank, const int _size[], const int _capacity[]=NULL){ return zArrayNAllocCapacity( this, _rank, _size, _capacity ) ? this : NULL; } \
+  array_t *clone(const array_t *src){ return zArrayNClone( src, this ) ? this : NULL; } \
+  array_t *clone(const array_t &src){ return clone( &src ); } \
+  array_t *assign(int _rank, const int _size[], const int _stride[], cell_t *_buf){ return zArrayNAssign( this, _rank, _size, _stride, _buf ) ? this : NULL; } \
+  array_t *assignContiguous(int _rank, const int _size[], cell_t *_buf){ return zArrayNAssignContiguous( this, _rank, _size, _buf ) ? this : NULL; } \
+  array_t *select(const array_t *src, int axis, int pos){ return zArrayNSelect( src, axis, pos, this ) ? this : NULL; } \
+  array_t *select(const array_t &src, int axis, int pos){ return select( &src, axis, pos ); } \
+  array_t *slice(const array_t *src, int axis, int start, int len){ return zArrayNSlice( src, axis, start, len, this ) ? this : NULL; } \
+  array_t *slice(const array_t &src, int axis, int start, int len){ return slice( &src, axis, start, len ); } \
+  void _free(){ zArrayNFree( this ); } \
+  void move(array_t *src){ zArrayNMove( src, this ); } \
+  void move(array_t &src){ zArrayNMove( &src, this ); } \
+  bool isAllocated() const { return zArrayNIsAllocated( this ); } \
+  bool isBorrowed() const { return zArrayNIsBorrowed( this ); } \
+  int elemNum() const { return zArrayNElemNum( this ); } \
+  bool sizeIs(int _rank, const int _size[]) const { return zArrayNSizeIs( this, _rank, _size ); } \
+  bool sizeIsEqual(const array_t *a) const { return zArrayNSizeIsEqual( this, a ); } \
+  bool sizeIsEqual(const array_t &a) const { return zArrayNSizeIsEqual( this, &a ); } \
+  cell_t *getNC(const int idx[]) const { return zArrayNElemNC( this, idx ); } \
+  cell_t *get(const int idx[]) const { return zArrayNElem( this, idx ); } \
+  bool copy(const array_t *src){ return zArrayNCopy( src, this ); } \
+  bool copy(const array_t &src){ return copy( &src ); } \
+  bool insert(int axis, int pos, int n, const cell_t *val){ return zArrayNInsert( this, axis, pos, n, val ); } \
+  bool _delete(int axis, int pos, int n){ return zArrayNDelete( this, axis, pos, n ); } \
+  bool reserve(int axis, int _capacity){ return zArrayNReserve( this, axis, _capacity ); } \
+  bool shrink(){ return zArrayNShrink( this ); } \
+}
+#else
+#define ZEDA_DEF_ARRAY_N_CLASS(array_t,cell_t) \
+typedef struct{ \
+  zArrayMode mode; \
+  int rank; \
+  int *size; \
+  int *capacity; \
+  int *stride; \
+  cell_t *buf; \
+} array_t
+#endif /* __cplusplus */
+
+/*! \struct _zArrayN
+ * \brief common structure of arrays of an arbitrary rank.
+ *
+ * The functions which manipulate arrays of an arbitrary rank irrespective of the type of elements
+ * accept a pointer to this structure, to which an array defined by ZEDA_DEF_ARRAY_N_CLASS() is
+ * cast. The size of an element is given separately. The macros zArrayN...() do it.
+ */
+typedef struct{
+  zArrayMode mode;
+  int rank;
+  int *size;
+  int *capacity;
+  int *stride;
+  void *buf;
+} _zArrayN;
+
+#define zArrayNIsAllocated(array)  ( (array)->mode == ZEDA_ARRAY_ALLOCATED )
+#define zArrayNIsBorrowed(array)   ( (array)->mode == ZEDA_ARRAY_BORROWED )
+#define zArrayNRank(array)         (array)->rank
+#define zArrayNSize(array,i)       (array)->size[(i)]
+#define zArrayNCapacity(array,i)   (array)->capacity[(i)]
+#define zArrayNStride(array,i)     (array)->stride[(i)]
+#define zArrayNBuf(array)          (array)->buf
+/*! \brief size of an element of an array. */
+#define zArrayNElemSize(array)     sizeof(*(array)->buf)
+
+/*! \brief the number of elements that can be added along an axis without reallocation. */
+#define zArrayNCapacityLeft(array,axis) ( zArrayNIsAllocated(array) ? zArrayNCapacity(array,axis) - zArrayNSize(array,axis) : 0 )
+
+/*! \brief initialize an array of an arbitrary rank to be empty. */
+#define zArrayNInit(array) do{ \
+  (array)->mode = ZEDA_ARRAY_NONE; \
+  (array)->rank = 0; \
+  (array)->size = (array)->capacity = (array)->stride = NULL; \
+  (array)->buf = NULL; \
+} while(0)
+
+/*! \brief allocate and free an array of an arbitrary rank.
+ *
+ * zArrayNAlloc() allocates an array \a array of rank \a rank, the sizes of whose axes are given by
+ * an array \a size. The capacity of each axis is the same with the size.
+ * zArrayNAllocCapacity() allocates \a array of rank \a rank, the sizes of whose axes are given by
+ * \a size, and the capacities of whose axes are given by \a capacity. If \a capacity is the null
+ * pointer, the capacities are the same with the sizes. A capacity smaller than the size is replaced
+ * with the size.
+ * zArrayNAllocList() allocates \a array of rank \a rank, the sizes of whose axes are given by the
+ * following variable arguments of int type. \a elemsize is the size of an element, which can be
+ * given by zArrayNElemSize(array).
+ * All elements of the allocated array are zero-cleared.
+ *
+ * zArrayNFree() frees the sizes, the capacities and the strides of \a array, and also the buffer
+ * if it is allocated by \a array itself. \a array becomes empty. The structure \a array itself is
+ * not freed.
+ * \return
+ * zArrayNAlloc(), zArrayNAllocCapacity() and zArrayNAllocList() return the true value if they
+ * succeed. Otherwise, they return the false value, and \a array is empty.
+ */
+__ZEDA_EXPORT bool _zArrayNAllocCapacity(_zArrayN *array, size_t elemsize, int rank, const int size[], const int capacity[]);
+__ZEDA_EXPORT bool zArrayNAllocList(void *array, size_t elemsize, int rank, ...);
+__ZEDA_EXPORT void _zArrayNFree(_zArrayN *array);
+#define zArrayNAlloc(array,rank,size) zArrayNAllocCapacity( array, rank, size, NULL )
+#define zArrayNAllocCapacity(array,rank,size,capacity) _zArrayNAllocCapacity( (_zArrayN *)(array), zArrayNElemSize(array), rank, size, capacity )
+#define zArrayNFree(array) _zArrayNFree( (_zArrayN *)(array) )
+
+/*! \brief move an array of an arbitrary rank to another.
+ *
+ * zArrayNMove() moves an array \a src to another \a dest. \a dest is freed in advance, and \a src
+ * becomes empty.
+ */
+__ZEDA_EXPORT void _zArrayNMove(_zArrayN *src, _zArrayN *dest);
+#define zArrayNMove(src,dest) _zArrayNMove( (_zArrayN *)(src), (_zArrayN *)(dest) )
+
+/*! \brief clone an array of an arbitrary rank.
+ *
+ * zArrayNClone() allocates \a dest with the same sizes and capacities with \a src, and copies the
+ * elements of \a src to it. The capacities of \a dest are the same with the sizes if \a src
+ * borrows its buffer.
+ * \return
+ * zArrayNClone() returns the true value if it succeeds. Otherwise, it returns the false value, and
+ * \a dest is empty.
+ */
+__ZEDA_EXPORT bool _zArrayNClone(const _zArrayN *src, _zArrayN *dest, size_t elemsize);
+#define zArrayNClone(src,dest) _zArrayNClone( (const _zArrayN *)(src), (_zArrayN *)(dest), zArrayNElemSize(src) )
+
+/*! \brief make an array of an arbitrary rank borrow a buffer.
+ *
+ * zArrayNAssign() makes \a array of rank \a rank borrow a buffer \a buf, the sizes and the strides
+ * of whose axes are given by \a size and \a stride, respectively. \a size and \a stride are copied.
+ * The capacities are the same with the sizes.
+ * zArrayNAssignContiguous() does the same with zArrayNAssign() for a buffer in which elements are
+ * contiguously stored in the row-major order.
+ * \return
+ * zArrayNAssign() and zArrayNAssignContiguous() return the true value if they succeed. Otherwise,
+ * they return the false value, and \a array is empty.
+ */
+__ZEDA_EXPORT bool _zArrayNAssign(_zArrayN *array, int rank, const int size[], const int stride[], void *buf);
+#define zArrayNAssign(array,rank,size,stride,buf) _zArrayNAssign( (_zArrayN *)(array), rank, size, stride, (void *)(buf) )
+#define zArrayNAssignContiguous(array,rank,size,buf) _zArrayNAssign( (_zArrayN *)(array), rank, size, NULL, (void *)(buf) )
+
+/*! \brief make an array of an arbitrary rank borrow a part of another.
+ *
+ * zArrayNSelect() makes \a view of rank one less than that of \a src borrow the sub-array of \a src
+ * at \a pos along an axis \a axis.
+ * zArrayNSlice() makes \a view of the same rank with \a src borrow a range of \a len sub-arrays of
+ * \a src from \a start along \a axis.
+ * \a view has to differ from \a src.
+ * \return
+ * zArrayNSelect() and zArrayNSlice() return the true value if they succeed. If the specified range is
+ * invalid or they fail to allocate memory, they return the false value, and \a view is empty.
+ */
+__ZEDA_EXPORT bool _zArrayNSlice(const _zArrayN *src, int axis, int start, int len, bool select, _zArrayN *view, size_t elemsize);
+#define zArrayNSelect(src,axis,pos,view) _zArrayNSlice( (const _zArrayN *)(src), axis, pos, 1, true, (_zArrayN *)(view), zArrayNElemSize(src) )
+#define zArrayNSlice(src,axis,start,len,view) _zArrayNSlice( (const _zArrayN *)(src), axis, start, len, false, (_zArrayN *)(view), zArrayNElemSize(src) )
+
+/*! \brief check an axis and a range along it of an array of an arbitrary rank.
+ *
+ * zArrayNAxisIsValid() checks if \a axis is a valid axis of \a array.
+ * zArrayNRangeIsValid() checks if the range [\a start, \a start + \a len) is valid along \a axis.
+ * They output an error message if invalid.
+ */
+__ZEDA_EXPORT bool _zArrayNAxisIsValid(const _zArrayN *array, int axis);
+__ZEDA_EXPORT bool _zArrayNRangeIsValid(const _zArrayN *array, int axis, int start, int len);
+#define zArrayNAxisIsValid(array,axis) _zArrayNAxisIsValid( (const _zArrayN *)(array), axis )
+#define zArrayNRangeIsValid(array,axis,start,len) _zArrayNRangeIsValid( (const _zArrayN *)(array), axis, start, len )
+
+/*! \brief the number of elements of an array of an arbitrary rank (0 for an empty array). */
+__ZEDA_EXPORT int _zArrayNElemNum(const _zArrayN *array);
+#define zArrayNElemNum(array) _zArrayNElemNum( (const _zArrayN *)(array) )
+
+/*! \brief check sizes of arrays of an arbitrary rank.
+ *
+ * zArrayNSizeIs() checks if \a array has rank \a rank and the sizes \a size.
+ * zArrayNSizeIsEqual() checks if \a array1 and \a array2 have the same rank and sizes.
+ */
+__ZEDA_EXPORT bool _zArrayNSizeIs(const _zArrayN *array, int rank, const int size[]);
+__ZEDA_EXPORT bool _zArrayNSizeIsEqual(const _zArrayN *array1, const _zArrayN *array2);
+#define zArrayNSizeIs(array,rank,size) _zArrayNSizeIs( (const _zArrayN *)(array), rank, size )
+#define zArrayNSizeIsEqual(array1,array2) _zArrayNSizeIsEqual( (const _zArrayN *)(array1), (const _zArrayN *)(array2) )
+
+/*! \brief pointer to an element of an array of an arbitrary rank.
+ *
+ * zArrayNElem() returns a pointer to the element of \a array at an index \a idx, which is an array
+ * of the same number of integers with the rank of \a array. If \a idx is out of the range, the
+ * null pointer is returned. zArrayNElemNC() does not check the range.
+ * zArrayNElem1NC(), zArrayNElem2NC() and zArrayNElem3NC() return a pointer to the element of
+ * an array of rank 1, 2 and 3, respectively, without checking the range.
+ */
+__ZEDA_EXPORT int _zArrayNOffset(const _zArrayN *array, const int idx[]);
+__ZEDA_EXPORT bool _zArrayNIdxIsValid(const _zArrayN *array, const int idx[]);
+#define zArrayNElemNC(array,idx) ( (array)->buf + _zArrayNOffset( (const _zArrayN *)(array), idx ) )
+#define zArrayNElem(array,idx)   ( _zArrayNIdxIsValid( (const _zArrayN *)(array), idx ) ? zArrayNElemNC(array,idx) : NULL )
+#define zArrayNElem1NC(array,i)     ( (array)->buf + (i)*(array)->stride[0] )
+#define zArrayNElem2NC(array,i,j)   ( (array)->buf + (i)*(array)->stride[0] + (j)*(array)->stride[1] )
+#define zArrayNElem3NC(array,i,j,k) ( (array)->buf + (i)*(array)->stride[0] + (j)*(array)->stride[1] + (k)*(array)->stride[2] )
+
+/*! \brief scan of an array of an arbitrary rank by rows of uniformly strided elements.
+ *
+ * An element-wise operation of arrays can be done by scanning rows, each of which consists of the
+ * last axes along which elements are laid with a uniform stride. The address of the head of a row is
+ * computed only for the remaining outer axes, which is effective for an array whose last axis is
+ * short.
+ *
+ * zArrayNUniformAxis() returns the first of the last axes of \a array along which elements are laid
+ * with a uniform stride (the stride of the last axis).
+ * zArrayNRowsInit() sets \a rows for the rows of \a array, each of which consists of the axes at
+ * and after \a axis. The rows are scanned as follows.
+ * \code
+ * zArrayNRows rows;
+ * zArrayNRows1( &rows, array );
+ * for( i=0; i<rows.num; i++ )
+ *   for( p=zArrayNRowsBuf(&rows,array,i), j=0; j<rows.len; j++, p+=zArrayNRowStride(array) ) ...
+ * \endcode
+ * zArrayNRows1() sets \a rows for the rows of an array \a array. zArrayNRows2() and zArrayNRows3()
+ * set \a rows for the rows common to two and three arrays of the same sizes, respectively.
+ * zArrayNRowsBuf() returns the pointer to the head of the \a i th row of \a array.
+ * zArrayNOuterOffset() returns the offset of the head of the \a i th sub-array consisting of the
+ * axes at and after \a axis of \a array.
+ * The number of rows of an empty array is zero.
+ */
+typedef struct{
+  int axis; /*!< the first axis of a row */
+  int num;  /*!< the number of rows */
+  int len;  /*!< the number of elements of a row */
+} zArrayNRows;
+
+__ZEDA_EXPORT int _zArrayNUniformAxis(const _zArrayN *array);
+__ZEDA_EXPORT zArrayNRows *_zArrayNRowsInit(zArrayNRows *rows, const _zArrayN *array, int axis);
+__ZEDA_EXPORT int _zArrayNOuterOffset(const _zArrayN *array, int axis, int i);
+#define zArrayNUniformAxis(array) _zArrayNUniformAxis( (const _zArrayN *)(array) )
+#define zArrayNRowsInit(rows,array,axis) _zArrayNRowsInit( rows, (const _zArrayN *)(array), axis )
+#define zArrayNRows1(rows,a)       zArrayNRowsInit( rows, a, zArrayNUniformAxis( a ) )
+#define zArrayNRows2(rows,a1,a2)   zArrayNRowsInit( rows, a1, zMax( zArrayNUniformAxis( a1 ), zArrayNUniformAxis( a2 ) ) )
+#define zArrayNRows3(rows,a1,a2,a3) zArrayNRowsInit( rows, a1, zMax( zMax( zArrayNUniformAxis( a1 ), zArrayNUniformAxis( a2 ) ), zArrayNUniformAxis( a3 ) ) )
+#define zArrayNOuterOffset(array,axis,i) _zArrayNOuterOffset( (const _zArrayN *)(array), axis, i )
+#define zArrayNRowsBuf(rows,array,i) ( (array)->buf + zArrayNOuterOffset( array, (rows)->axis, i ) )
+
+/*! \brief rows of an array of an arbitrary rank.
+ *
+ * A row of an array is a sequence of elements along the last axis. An array of rank r has (the
+ * product of the sizes of the first r-1 axes) rows.
+ * zArrayNRowNum() returns the number of rows of \a array.
+ * zArrayNRowLen() returns the size of the last axis of \a array (1 for an array of rank 0).
+ * zArrayNRowStride() returns the stride of the last axis of \a array (1 for an array of rank 0).
+ * zArrayNRowBufNC() returns a pointer to the first element of the \a i th row of \a array.
+ */
+__ZEDA_EXPORT int _zArrayNRowNum(const _zArrayN *array);
+#define zArrayNRowNum(array)     _zArrayNRowNum( (const _zArrayN *)(array) )
+#define zArrayNRowLen(array)     ( (array)->rank > 0 ? (array)->size[(array)->rank-1] : 1 )
+#define zArrayNRowStride(array)  ( (array)->rank > 0 ? (array)->stride[(array)->rank-1] : 1 )
+#define zArrayNRowBufNC(array,i) ( (array)->buf + zArrayNOuterOffset( array, (array)->rank > 0 ? (array)->rank-1 : 0, i ) )
+
+/*! \brief copy an array of an arbitrary rank.
+ *
+ * zArrayNCopy() copies elements of an array \a src to another \a dest. They have to have the same sizes.
+ * zArrayNCopyNC() does not check the sizes.
+ * \return
+ * zArrayNCopy() returns the false value if the sizes of \a src and \a dest are different. Otherwise,
+ * it returns the true value.
+ */
+__ZEDA_EXPORT void _zArrayNCopyNC(const _zArrayN *src, _zArrayN *dest, size_t elemsize);
+__ZEDA_EXPORT bool _zArrayNCopy(const _zArrayN *src, _zArrayN *dest, size_t elemsize);
+#define zArrayNCopyNC(src,dest) _zArrayNCopyNC( (const _zArrayN *)(src), (_zArrayN *)(dest), zArrayNElemSize(src) )
+#define zArrayNCopy(src,dest) _zArrayNCopy( (const _zArrayN *)(src), (_zArrayN *)(dest), zArrayNElemSize(src) )
+
+/*! \brief insert and delete sub-arrays along an axis of an array of an arbitrary rank.
+ *
+ * zArrayNInsert() inserts \a n sub-arrays at \a pos along an axis \a axis of an array \a array, all
+ * elements of which are copied from \a val (a pointer to an element). The sub-arrays at and after
+ * \a pos are moved backward.
+ * zArrayNDelete() deletes \a n sub-arrays from \a pos along \a axis of \a array. The sub-arrays after
+ * them are moved forward.
+ * Neither of them allocates memory; zArrayNInsert() fails if the capacity of \a axis is not enough.
+ * Use zArrayNReserve() in advance to increase the capacity.
+ *
+ * zArrayNReserve() increases the capacity of \a axis of \a array to \a capacity. It reallocates the
+ * buffer if \a capacity is larger than the current capacity, and does nothing otherwise.
+ * zArrayNShrink() decreases the capacities of all axes of \a array to the sizes, which reallocates
+ * the buffer if any capacity is larger than the size.
+ * The elements of \a array are kept in both functions, while the pointers to them become invalid if
+ * the buffer is reallocated.
+ *
+ * None of them can be applied to an array that borrows its buffer.
+ * \return
+ * zArrayNInsert() and zArrayNDelete() return the true value if they succeed. If the range is invalid,
+ * the capacity is not enough or \a array borrows its buffer, they return the false value without
+ * changing \a array.
+ * zArrayNReserve() and zArrayNShrink() return the true value if they succeed, or the false value if
+ * they fail to allocate memory or \a array borrows its buffer, in which case \a array is not changed.
+ */
+__ZEDA_EXPORT bool _zArrayNInsert(_zArrayN *array, int axis, int pos, int n, const void *val, size_t elemsize);
+__ZEDA_EXPORT bool _zArrayNDelete(_zArrayN *array, int axis, int pos, int n, size_t elemsize);
+__ZEDA_EXPORT bool _zArrayNReserve(_zArrayN *array, int axis, int capacity, size_t elemsize);
+__ZEDA_EXPORT bool _zArrayNShrink(_zArrayN *array, size_t elemsize);
+#define zArrayNInsert(array,axis,pos,n,val) _zArrayNInsert( (_zArrayN *)(array), axis, pos, n, (const void *)(val), zArrayNElemSize(array) )
+#define zArrayNDelete(array,axis,pos,n) _zArrayNDelete( (_zArrayN *)(array), axis, pos, n, zArrayNElemSize(array) )
+#define zArrayNReserve(array,axis,capacity) _zArrayNReserve( (_zArrayN *)(array), axis, capacity, zArrayNElemSize(array) )
+#define zArrayNShrink(array) _zArrayNShrink( (_zArrayN *)(array), zArrayNElemSize(array) )
 
 /*! \} */
 
