@@ -1,3 +1,5 @@
+2026.12.18. Added a test of zRingIncHead and zRingDecHead for an unallocated ring buffer to test/ring_test. [test]
+2026.12.18. Fixed zRingDecHead to keep the head zero for an unallocated ring buffer. [zeda_ring]
 2026.12.18. Added test/arrayn_test and test/arrayn_cpp_test of arrays of an arbitrary rank. [test]
 2026.12.18. Added _zArrayNSetStride, _zArrayNProd, _zArrayNSizeIsValid, _zArrayNAllocDim, _zArrayNSetDim, _zArrayNAllocDimBuf, _zArrayNIsResizable, and _zArrayNRealloc. [zeda_array]
 2026.12.18. Added zArrayNInsert, zArrayNDelete, zArrayNReserve, and zArrayNShrink to change sizes and capacities of an array of an arbitrary rank. [zeda_array]

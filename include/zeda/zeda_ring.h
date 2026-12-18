@@ -51,6 +51,13 @@ __BEGIN_DECLS
  *
  * To advance and get back the head, use zRingIncHead()
  * and zRingDecHead(), respectively.
+ *
+ * zRingHead(), zRingElem() and zRingSetElem() must not be
+ * used for a ring buffer that is not allocated, namely,
+ * one just initialized by zRingInit(), freed by zRingFree(),
+ * or failed to be allocated by zRingAlloc(). zRingSize() of
+ * such a ring buffer is zero. zRingIncHead() and
+ * zRingDecHead() keep the head zero for it.
  */
 #ifdef __cplusplus
 #define ZEDA_DEF_RING_CLASS(ring_t,cell_t) \
@@ -71,8 +78,6 @@ ZDEF_STRUCT( , ring_t ){ \
 
 #define zRingSize(y)     (y)->size
 #define zRingBuf(y)      ( (y)->buf )
-
-/* NOTE: do not use the following macro before allocating buffer */
 #define zRingElemSize(y) sizeof(*zRingBuf(y))
 
 #define zRingHead(y)     ( &zRingBuf(y)[(y)->head] )
@@ -110,7 +115,7 @@ ZDEF_STRUCT( , ring_t ){ \
   if( ++(y)->head >= zRingSize(y) ) (y)->head = 0;\
 } while(0)
 #define zRingDecHead(y) do{\
-  if( --(y)->head < 0 ) (y)->head = zRingSize(y) - 1;\
+  if( --(y)->head < 0 ) (y)->head = zRingSize(y) > 0 ? zRingSize(y) - 1 : 0;\
 } while(0)
 
 /*! \} */

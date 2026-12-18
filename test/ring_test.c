@@ -51,5 +51,14 @@ int main(void)
   zRingAlloc( &ira, int, i++ );
   zAssert( zRingAlloc (single evaluation of size), zRingSize(&ira) == N && i == N+1 );
   zRingFree( &ira );
+
+  result = true;
+  zRingInit( &ira );
+  zRingDecHead( &ira ); if( ira.head != 0 ) result = false;
+  zRingIncHead( &ira ); if( ira.head != 0 ) result = false;
+  zRingAlloc( &ira, int, N );
+  zRingFree( &ira );
+  zRingDecHead( &ira ); if( ira.head != 0 ) result = false;
+  zAssert( zRingIncHead/zRingDecHead (unallocated ring), result );
   return 0;
 }
