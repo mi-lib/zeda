@@ -18,6 +18,9 @@
 #  include <vcl.h>
 # endif
 # ifdef _MSC_VER /* Microsoft Visual C++ (or Clang) */
+#  ifndef NOMINMAX
+#   define NOMINMAX /* not to define notorious min/max macros */
+#  endif
 #  include <windows.h>
 #  ifndef _DEFINED_BYTE
 #  define _DEFINED_BYTE 1

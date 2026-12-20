@@ -1,3 +1,4 @@
+2026.12.20. Defined NOMINMAX before including windows.h for Microsoft Visual C++ not to define min/max macros. [zeda_compat]
 2026.12.20. Added test/graph_test and test/graph_cpp_test of generic graphs. [test]
 2026.12.20. Added C++ methods of zGraph and of node and edge classes defined by ZEDA_DEF_GRAPH_CLASS. [zeda_graph]
 2026.12.20. Added zGraphNodeBase, zGraphEdgeBase, zGraphNodeNum, zGraphEdgeNum, zGraphForEachNode, zGraphForEachEdge, zGraphSafeForEachNode, zGraphSafeForEachEdge, zGraphEdgeTail, zGraphEdgeHead, zGraphEdgeOther, zGraphNodeOutNum, zGraphNodeInNum, zGraphNodeDegree, zGraphNodeForEachOut, zGraphNodeForEachIn, zGraphOutEdge, zGraphInEdge, zGraphOutNeighbor, and zGraphInNeighbor to access nodes and edges of a graph. [zeda_graph]
