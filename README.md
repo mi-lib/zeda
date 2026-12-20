@@ -12,6 +12,7 @@ algorithms including:
  - array operation
  - list operation
  - tree operation
+ - generic graph
  - round-robin table
  - string operations
  - command line option manipulation

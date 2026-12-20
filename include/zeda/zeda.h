@@ -11,6 +11,7 @@
  - array operation
  - list operation
  - tree operation
+ - generic graph
  - round-robin table
  - string operations
  - command line option manipulation
@@ -30,6 +31,7 @@
 #include <zeda/zeda_ring.h>
 #include <zeda/zeda_rrtab.h>
 #include <zeda/zeda_list.h>
+#include <zeda/zeda_graph.h>
 #include <zeda/zeda_tree.h>
 
 #include <zeda/zeda_pathname.h>

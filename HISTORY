@@ -1,3 +1,8 @@
+2026.12.20. Added test/graph_test and test/graph_cpp_test of generic graphs. [test]
+2026.12.20. Added C++ methods of zGraph and of node and edge classes defined by ZEDA_DEF_GRAPH_CLASS. [zeda_graph]
+2026.12.20. Added zGraphNodeBase, zGraphEdgeBase, zGraphNodeNum, zGraphEdgeNum, zGraphForEachNode, zGraphForEachEdge, zGraphSafeForEachNode, zGraphSafeForEachEdge, zGraphEdgeTail, zGraphEdgeHead, zGraphEdgeOther, zGraphNodeOutNum, zGraphNodeInNum, zGraphNodeDegree, zGraphNodeForEachOut, zGraphNodeForEachIn, zGraphOutEdge, zGraphInEdge, zGraphOutNeighbor, and zGraphInNeighbor to access nodes and edges of a graph. [zeda_graph]
+2026.12.20. Added zGraphInit, zGraphDestroy, zGraphAddNode, zGraphConnect, zGraphDeleteEdge, zGraphDeleteNode, zGraphFindEdge, _zGraphAddNode, _zGraphConnect, _zGraphDeleteEdge, _zGraphDeleteNode, and _zGraphFindEdge to manipulate a graph. [zeda_graph]
+2026.12.20. Added zeda_graph for definition of a generic graph structure. Added base classes zGraphNode, zGraphEdge, zGraphHalf, and zGraph, and ZEDA_DEF_GRAPH_CLASS to define node and edge classes with data. [zeda_graph]
 2026.12.18. Added a test of zRingIncHead and zRingDecHead for an unallocated ring buffer to test/ring_test. [test]
 2026.12.18. Fixed zRingDecHead to keep the head zero for an unallocated ring buffer. [zeda_ring]
 2026.12.18. Added test/arrayn_test and test/arrayn_cpp_test of arrays of an arbitrary rank. [test]
