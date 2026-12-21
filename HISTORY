@@ -1,3 +1,6 @@
+2026.12.21. Added test/list_cpp_test of C++ lists. [test]
+2026.12.21. Prohibited copy of the list class defined by ZEDA_DEF_LIST_CLASS in C++. [zeda_list]
+2026.12.21. Added tests of zListMove including the case of an empty source to test/list_test. [test]
 2026.12.20. Defined NOMINMAX before including windows.h for Microsoft Visual C++ not to define min/max macros. [zeda_compat]
 2026.12.20. Added test/graph_test and test/graph_cpp_test of generic graphs. [test]
 2026.12.20. Added C++ methods of zGraph and of node and edge classes defined by ZEDA_DEF_GRAPH_CLASS. [zeda_graph]

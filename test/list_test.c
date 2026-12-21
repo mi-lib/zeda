@@ -201,6 +201,41 @@ void assert_splice_and_move(void)
   zAssert( zListSpliceAndMoveZ, result );
 }
 
+bool check_intlist(zIntList *list, int from, int to)
+{
+  zIntListCell *cp;
+  int i = from;
+
+  if( zListSize(list) != to - from + 1 ) return false;
+  zListForEach( list, cp )
+    if( cp->data != i++ ) return false;
+  return i == to + 1 && zListHead(list)->next == zListRoot(list) && zListTail(list)->prev == zListRoot(list);
+}
+
+void assert_move(void)
+{
+  zIntList src, dest;
+  bool result;
+
+  gen_intlist( &src, 0, SIZE-1 );
+  zListInit( &dest );
+  zListMove( &src, &dest );
+  result = zListIsEmpty( &src ) && zListHead(&src) == zListRoot(&src) && zListTail(&src) == zListRoot(&src) &&
+    check_intlist( &dest, 0, SIZE-1 );
+  zAssert( zListMove, result );
+  zListDestroy( zIntListCell, &dest );
+
+  zListInit( &src );
+  zListInit( &dest );
+  zListMove( &src, &dest );
+  result = zListIsEmpty( &dest ) && zListHead(&dest) == zListRoot(&dest) && zListTail(&dest) == zListRoot(&dest) &&
+    zListIsEmpty( &src ) && zListHead(&src) == zListRoot(&src) && zListTail(&src) == zListRoot(&src);
+  zIntListAdd( &dest, 1 ); /* the root of dest should not be bound with that of src */
+  result = result && zListIsEmpty( &src ) && zListHead(&src) == zListRoot(&src) && check_intlist( &dest, 1, 1 );
+  zAssert( zListMove (empty source), result );
+  zListDestroy( zIntListCell, &dest );
+}
+
 void assert_unsplice(void)
 {
   zIntList list1, list2;
@@ -384,6 +419,7 @@ int main(void)
   assert_swap();
   assert_purge();
   assert_splice_and_move();
+  assert_move();
   assert_unsplice();
   assert_dup();
   assert_quicksort();
