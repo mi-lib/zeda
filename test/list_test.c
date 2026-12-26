@@ -219,20 +219,20 @@ void assert_move(void)
 
   gen_intlist( &src, 0, SIZE-1 );
   zListInit( &dest );
-  zListMove( &src, &dest );
+  zListMoveTo( &src, &dest );
   result = zListIsEmpty( &src ) && zListHead(&src) == zListRoot(&src) && zListTail(&src) == zListRoot(&src) &&
     check_intlist( &dest, 0, SIZE-1 );
-  zAssert( zListMove, result );
+  zAssert( zListMoveTo, result );
   zListDestroy( zIntListCell, &dest );
 
   zListInit( &src );
   zListInit( &dest );
-  zListMove( &src, &dest );
+  zListMoveTo( &src, &dest );
   result = zListIsEmpty( &dest ) && zListHead(&dest) == zListRoot(&dest) && zListTail(&dest) == zListRoot(&dest) &&
     zListIsEmpty( &src ) && zListHead(&src) == zListRoot(&src) && zListTail(&src) == zListRoot(&src);
   zIntListAdd( &dest, 1 ); /* the root of dest should not be bound with that of src */
   result = result && zListIsEmpty( &src ) && zListHead(&src) == zListRoot(&src) && check_intlist( &dest, 1, 1 );
-  zAssert( zListMove (empty source), result );
+  zAssert( zListMoveTo (empty source), result );
   zListDestroy( zIntListCell, &dest );
 }
 

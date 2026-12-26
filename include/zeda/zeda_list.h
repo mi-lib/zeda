@@ -27,7 +27,7 @@
  * The list class, which is named \a list_t, has a sentinel root cell of the type \a cell_t and the
  * number of cells that it has.
  * In C++, the list class cannot be copied, since the root cell is linked to itself in an empty list
- * and the cells are linked to the root. Use zListMove() to move cells of a list to another.
+ * and the cells are linked to the root. Use zListMoveTo() to move cells of a list to another.
  *
  * ZEDA_DECL_LIST_CLASS() declares the list class \a list_t and the list cell class \a cell_t in
  * advance, and ZEDA_DEF_DECLED_LIST_CLASS() defines them afterward. They have to be used as a pair
@@ -302,7 +302,7 @@ struct _##list_t{ \
 } while(0)
 
 /*! \brief move a list to another. */
-#define zListMove(src,dest) do{ \
+#define zListMoveTo(src,dest) do{ \
   if( zListIsEmpty( dest ) ){ \
     zListCellBind( zListRoot(dest), zListTail(src) ); \
     zListCellBind( zListHead(src), zListRoot(dest) ); \

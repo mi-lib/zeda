@@ -305,7 +305,7 @@ bool zArrayNAllocList(void *array, size_t elemsize, int rank, ...)
 }
 
 /* move an array of an arbitrary rank to another. */
-void _zArrayNMove(_zArrayN *src, _zArrayN *dest)
+void _zArrayNMoveTo(_zArrayN *src, _zArrayN *dest)
 {
   if( src == dest ) return;
   _zArrayNFree( dest );

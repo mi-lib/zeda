@@ -47,10 +47,10 @@ void assert_arrayn_methods(void)
   result_view = view.select( array, 1, 2 ) && view.rank == 2 && *zArrayNElem2NC( &view, 1, 3 ) == 123 &&
     view.slice( array, 1, 1, 2 ) && view.sizeIs( 3, size_slice ) && check3( view, 0, 1, 0 ) &&
     !array.get( idx_out ) && !view.select( view, 0, 0 );
-  result_clone = clone.clone( view ) && clone.isAllocated() && check3( clone, 0, 1, 0 );
+  result_clone = view.clone( clone ) && clone.isAllocated() && check3( clone, 0, 1, 0 );
   fill3( clone ); /* (i,j,k) of clone = (i,j+1,k) of array */
-  result_copy = !array.copy( clone ) && view.copy( clone ) && check3( array, 0, 0, 0 ) == false;
-  moved.move( clone );
+  result_copy = !clone.copy( array ) && clone.copy( view ) && check3( array, 0, 0, 0 ) == false;
+  clone.moveto( moved );
   result_move = clone.mode == ZEDA_ARRAY_NONE && moved.sizeIs( 3, size_slice );
   result_insert = array.insert( 1, 0, 2, &val ) && array.size[1] == 6 && *zArrayNElem3NC( &array, 2, 1, 4 ) == -1 &&
     array._delete( 1, 0, 2 ) && array.sizeIs( 3, size ) && !array.insert( 1, 0, 3, &val );
@@ -60,7 +60,7 @@ void assert_arrayn_methods(void)
   zAssert( C++::zArrayN.select/slice/get, result_view );
   zAssert( C++::zArrayN.clone, result_clone );
   zAssert( C++::zArrayN.copy, result_copy );
-  zAssert( C++::zArrayN.move, result_move );
+  zAssert( C++::zArrayN.moveto, result_move );
   zAssert( C++::zArrayN.insert/_delete, result_insert );
   zAssert( C++::zArrayN.reserve/shrink, result_reserve );
 }

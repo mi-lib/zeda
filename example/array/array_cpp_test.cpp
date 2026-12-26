@@ -22,7 +22,7 @@ int main(void)
   for(int i=0; i<array_org.size; i++ ){
     std::cout << "[" << i << "] " << *array_org[i] << std::endl;
   }
-  array_sorted.clone( array_org );
+  array_org.clone( array_sorted );
   array_sorted.sort( cmp, NULL );
   std::cout << "sorted array" << std::endl;
   for(int i=0; i<array_sorted.size; i++ ){

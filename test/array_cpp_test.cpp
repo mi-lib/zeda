@@ -44,8 +44,8 @@ void assert_array_move(void)
 {
   const int size = 5;
   int_array_t array_src{ size }, array_dest;
-  array_dest.move( array_src );
-  zAssert( C++::zArray.move, array_src.size == 0 && array_dest.size == size );
+  array_src.moveto( array_dest );
+  zAssert( C++::zArray.moveto, array_src.size == 0 && array_dest.size == size );
 }
 
 void assert_array_add(void)
@@ -141,7 +141,7 @@ void assert_array_clone(void)
 
   for(int i=0; i<n; i++ )
     *array.get( i ) = zRandI(-100,100);
-  array_clone.clone( array );
+  array.clone( array_clone );
   bool result = true;
   for(int i=0; i<n; i++ )
     if( *array.get( i ) != *array_clone.get( i ) ) result = false;
@@ -194,7 +194,7 @@ void assert_select(void)
 
   for(int i=0; i<n; i++ )
     *array.get( i ) = zRandI(-100,100);
-  array_clone.clone( array );
+  array.clone( array_clone );
   array_clone.sort( cmp, NULL );
 
   for(int i=0; i<n; i++ ){

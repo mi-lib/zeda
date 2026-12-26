@@ -91,14 +91,14 @@ struct array_t{ \
     zArrayAlloc( this, cell_t, _capacity ); \
     return this->capacity == 0 ? NULL : this; \
   } \
-  array_t *clone(const array_t *src){ \
-    zArrayClone( cell_t, src, this ); \
-    return this->capacity == 0 ? NULL : this; \
+  array_t *clone(array_t *dest) const { \
+    zArrayClone( cell_t, this, dest ); \
+    return dest->capacity == 0 ? NULL : dest; \
   } \
-  array_t *clone(const array_t &src){ return this->clone( &src ); } \
+  array_t *clone(array_t &dest) const { return this->clone( &dest ); } \
   void _free(){ zArrayFree( this ); } \
-  void move(array_t *src){ zArrayMove( src, this ); } \
-  void move(array_t &src){ zArrayMove( &src, this ); } \
+  void moveto(array_t *dest){ zArrayMoveTo( this, dest ); } \
+  void moveto(array_t &dest){ zArrayMoveTo( this, &dest ); } \
   cell_t *add(cell_t *data){ \
     int prev_size = this->size; \
     zArrayAdd( this, cell_t, data ); \
@@ -231,11 +231,11 @@ typedef struct{ \
 
 /*! \brief move an array to another.
  *
- * zArrayMove() moves an array pointed by \a src to another \a dest.
+ * zArrayMoveTo() moves an array pointed by \a src to another \a dest.
  * As the result, \a src will be emptied.
  * If \a dest is not empty, it is freed in advance.
  */
-#define zArrayMove(src,dest) do{ \
+#define zArrayMoveTo(src,dest) do{ \
   zArrayFree( dest ); \
   zArrayCapacity(dest) = zArrayCapacity(src); \
   zArraySetSize( dest, zArraySize(src) ); \
@@ -533,9 +533,9 @@ struct array_t{ \
     zArray2Alloc( this, cell_t, _rowsize, _colsize ); \
     return this->size[0] == _rowsize && this->size[1] == _colsize ? this : NULL; \
   } \
-  array_t *clone(const array_t *src){ \
-    zArray2Clone( cell_t, src, this ); \
-    return this->size[0] == src->size[0] && this->size[1] == src->size[1] ? this : NULL; \
+  array_t *clone(array_t *dest) const { \
+    zArray2Clone( cell_t, this, dest ); \
+    return dest->size[0] == this->size[0] && dest->size[1] == this->size[1] ? dest : NULL; \
   } \
   void _free(){ zArray2Free( this ); } \
   array_t() : mode{ZEDA_ARRAY_NONE}, capacity{ 0, 0 }, size{ 0, 0 }, buf{NULL} {} \
@@ -754,8 +754,8 @@ struct array_t{ \
   ~array_t(){ zArrayNFree( this ); } \
   array_t *init(){ zArrayNInit( this ); return this; } \
   array_t *alloc(int _rank, const int _size[], const int _capacity[]=NULL){ return zArrayNAllocCapacity( this, _rank, _size, _capacity ) ? this : NULL; } \
-  array_t *clone(const array_t *src){ return zArrayNClone( src, this ) ? this : NULL; } \
-  array_t *clone(const array_t &src){ return clone( &src ); } \
+  array_t *clone(array_t *dest) const { return zArrayNClone( this, dest ) ? dest : NULL; } \
+  array_t *clone(array_t &dest) const { return clone( &dest ); } \
   array_t *assign(int _rank, const int _size[], const int _stride[], cell_t *_buf){ return zArrayNAssign( this, _rank, _size, _stride, _buf ) ? this : NULL; } \
   array_t *assignContiguous(int _rank, const int _size[], cell_t *_buf){ return zArrayNAssignContiguous( this, _rank, _size, _buf ) ? this : NULL; } \
   array_t *select(const array_t *src, int axis, int pos){ return zArrayNSelect( src, axis, pos, this ) ? this : NULL; } \
@@ -763,8 +763,8 @@ struct array_t{ \
   array_t *slice(const array_t *src, int axis, int start, int len){ return zArrayNSlice( src, axis, start, len, this ) ? this : NULL; } \
   array_t *slice(const array_t &src, int axis, int start, int len){ return slice( &src, axis, start, len ); } \
   void _free(){ zArrayNFree( this ); } \
-  void move(array_t *src){ zArrayNMove( src, this ); } \
-  void move(array_t &src){ zArrayNMove( &src, this ); } \
+  void moveto(array_t *dest){ zArrayNMoveTo( this, dest ); } \
+  void moveto(array_t &dest){ zArrayNMoveTo( this, &dest ); } \
   bool isAllocated() const { return zArrayNIsAllocated( this ); } \
   bool isBorrowed() const { return zArrayNIsBorrowed( this ); } \
   int elemNum() const { return zArrayNElemNum( this ); } \
@@ -773,8 +773,8 @@ struct array_t{ \
   bool sizeIsEqual(const array_t &a) const { return zArrayNSizeIsEqual( this, &a ); } \
   cell_t *getNC(const int idx[]) const { return zArrayNElemNC( this, idx ); } \
   cell_t *get(const int idx[]) const { return zArrayNElem( this, idx ); } \
-  bool copy(const array_t *src){ return zArrayNCopy( src, this ); } \
-  bool copy(const array_t &src){ return copy( &src ); } \
+  bool copy(array_t *dest) const { return zArrayNCopy( this, dest ); } \
+  bool copy(array_t &dest) const { return copy( &dest ); } \
   bool insert(int axis, int pos, int n, const cell_t *val){ return zArrayNInsert( this, axis, pos, n, val ); } \
   bool _delete(int axis, int pos, int n){ return zArrayNDelete( this, axis, pos, n ); } \
   bool reserve(int axis, int _capacity){ return zArrayNReserve( this, axis, _capacity ); } \
@@ -858,11 +858,11 @@ __ZEDA_EXPORT void _zArrayNFree(_zArrayN *array);
 
 /*! \brief move an array of an arbitrary rank to another.
  *
- * zArrayNMove() moves an array \a src to another \a dest. \a dest is freed in advance, and \a src
+ * zArrayNMoveTo() moves an array \a src to another \a dest. \a dest is freed in advance, and \a src
  * becomes empty.
  */
-__ZEDA_EXPORT void _zArrayNMove(_zArrayN *src, _zArrayN *dest);
-#define zArrayNMove(src,dest) _zArrayNMove( (_zArrayN *)(src), (_zArrayN *)(dest) )
+__ZEDA_EXPORT void _zArrayNMoveTo(_zArrayN *src, _zArrayN *dest);
+#define zArrayNMoveTo(src,dest) _zArrayNMoveTo( (_zArrayN *)(src), (_zArrayN *)(dest) )
 
 /*! \brief clone an array of an arbitrary rank.
  *

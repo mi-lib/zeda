@@ -1,3 +1,7 @@
+2026.12.26. Renamed zListMove to zListMoveTo. [zeda_list, test]
+2026.12.26. Reflected the modifications of clone, copy and moveto. [example, test]
+2026.12.26. Renamed zArrayMove, zArrayNMove and _zArrayNMove to zArrayMoveTo, zArrayNMoveTo and _zArrayNMoveTo, respectively, and C++ methods move of the array classes to moveto, which moves the array to the destination given as the argument. [zeda_array]
+2026.12.26. Modified C++ methods clone and copy of the array classes to receive the destination. [zeda_array]
 2026.12.21. Added test/list_cpp_test of C++ lists. [test]
 2026.12.21. Prohibited copy of the list class defined by ZEDA_DEF_LIST_CLASS in C++. [zeda_list]
 2026.12.21. Added tests of zListMove including the case of an empty source to test/list_test. [test]

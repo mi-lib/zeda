@@ -16,10 +16,10 @@ void assert_list_move(void)
 
   zIntListAdd( &src, 1 );
   zIntListAdd( &src, 2 );
-  zListMove( &src, &dest );
+  zListMoveTo( &src, &dest );
   result = src.isEmpty() && src.head() == &src.root && zListSize(&dest) == 2;
   zListForEach( &dest, cp ) i += cp->data;
-  zAssert( C++::zList (zListMove), result && i == 3 );
+  zAssert( C++::zList (zListMoveTo), result && i == 3 );
   zListDestroy( zIntListCell, &dest );
 }
 

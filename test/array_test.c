@@ -78,11 +78,11 @@ void assert_array_move(void)
 
   zArrayAlloc( &array_src, int, size );
   zArrayInit( &array_dest );
-  zArrayMove( &array_src, &array_dest );
+  zArrayMoveTo( &array_src, &array_dest );
   result = zArraySize(&array_src) == 0 && zArraySize(&array_dest) == size;
   zArrayFree( &array_src );
   zArrayFree( &array_dest );
-  zAssert( zArrayMove, result );
+  zAssert( zArrayMoveTo, result );
 }
 
 void assert_array_add(void)
@@ -632,7 +632,7 @@ void assert_array_mode(void)
   result_clone = zArrayIsAllocated(&array2) && zArrayBuf(&array2) != buf && *zArrayElemNC(&array2,0) == 4;
   zArrayFree( &array2 );
   /* the mode moves with the buffer */
-  zArrayMove( &array, &array2 );
+  zArrayMoveTo( &array, &array2 );
   result_move = zArrayIsBorrowed(&array2) && zArrayBuf(&array2) == buf && array.mode == ZEDA_ARRAY_NONE;
   /* freeing a borrowed array does not free the buffer */
   zArrayFree( &array2 );
@@ -652,7 +652,7 @@ void assert_array_mode(void)
   zAssert( zArrayInsert (borrowed case), result_insert );
   zAssert( zArrayAppend (borrowed case), result_append );
   zAssert( zArrayClone (borrowed case), result_clone );
-  zAssert( zArrayMove (borrowed case), result_move );
+  zAssert( zArrayMoveTo (borrowed case), result_move );
   zAssert( zArrayFree (borrowed case), result_free_borrowed );
   zAssert( zArrayAdd (empty case), result_add_none );
 }

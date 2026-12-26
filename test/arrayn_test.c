@@ -194,7 +194,7 @@ void assert_arrayn_copy(void)
   zArrayNAlloc( &copy, 3, size3 );
   result_mismatch = !zArrayNCopy( &view, &copy ) && !zArrayNSizeIsEqual( &view, &copy );
   zEchoOn();
-  zArrayNMove( &clone, &copy );
+  zArrayNMoveTo( &clone, &copy );
   result_move = arrayn_is_empty( &clone ) && zArrayNSizeIs( &copy, 3, size2 ) && arrayn_check3( &copy, 0, 1, 0 );
   zArrayNFree( &array );
   zArrayNFree( &view );
@@ -204,7 +204,7 @@ void assert_arrayn_copy(void)
   zAssert( zArrayNClone (view), result_clone_view );
   zAssert( zArrayNCopy, result_copy );
   zAssert( zArrayNCopy (size mismatch), result_mismatch );
-  zAssert( zArrayNMove, result_move );
+  zAssert( zArrayNMoveTo, result_move );
 }
 
 void assert_arrayn_rows(void)
