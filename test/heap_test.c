@@ -1,5 +1,10 @@
 #include <zeda/zeda.h>
 
+/* replace zAlloc in the functions generated in this file to emulate failures of memory allocation */
+static bool alloc_fail = false;
+#undef zAlloc
+#define zAlloc(type,nmemb) ( alloc_fail ? NULL : (type *)calloc( (nmemb), sizeof(type) ) )
+
 ZEDA_DEF_HEAP_CLASS( ,Tree, int )
 ZEDA_DEF_HEAP_CLASS_METHOD( Tree, int, NULL, NULL )
 
@@ -99,11 +104,85 @@ void assert_heapify(void)
   zAssert( zHeapClass (Heapify), check_heap( &tree ) );
 }
 
+void assert_heap_empty(void)
+{
+  Tree tree, *node;
+  int val = 1;
+  bool result;
+
+  TreeInit( &tree );
+  result = TreeGetHeap( &tree, TreeComp, NULL ) == NULL && tree.size == 0;
+  TreeAddHeap( &tree, &val, TreeComp, NULL );
+  if( !( node = TreeGetHeap( &tree, TreeComp, NULL ) ) || node->data != val ) result = false;
+  free( node );
+  if( TreeGetHeap( &tree, TreeComp, NULL ) || tree.size != 0 ) result = false;
+  zAssert( zHeapClass (GetHeap from an empty heap), result );
+}
+
+void assert_heap_alloc_failure(void)
+{
+  Tree tree, *node;
+  int val;
+  bool result = true;
+
+  TreeInit( &tree );
+  zEchoOff();
+  alloc_fail = true;
+  val = 1;
+  if( TreeAddHeap( &tree, &val, TreeComp, NULL ) || !zTreeIsEmpty( &tree ) ) result = false;
+  alloc_fail = false;
+  for( val=3; val>0; val-- ) TreeAddHeap( &tree, &val, TreeComp, NULL );
+  alloc_fail = true;
+  val = 0;
+  if( TreeAddHeap( &tree, &val, TreeComp, NULL ) || tree.size != 3 ) result = false;
+  alloc_fail = false;
+  zEchoOn();
+  for( val=1; val<=3; val++ ){
+    if( !( node = TreeGetHeap( &tree, TreeComp, NULL ) ) || node->data != val ) result = false;
+    free( node );
+  }
+  if( !zTreeIsEmpty( &tree ) ) result = false;
+  zAssert( zHeapClass (AddHeap in failure of memory allocation), result );
+}
+
+/* a heap of pointers, where the data type is directly given as a pointer type */
+ZEDA_DEF_HEAP_CLASS( , PTree, int* )
+ZEDA_DEF_HEAP_CLASS_METHOD( PTree, int*, NULL, NULL )
+
+int PTreeComp(PTree *node1, PTree *node2, void *util)
+{
+  return *node1->data <= *node2->data ? 1 : 0;
+}
+
+void assert_heap_pointer(void)
+{
+  PTree tree, *node;
+  int val[] = { 3, 1, 4, 0, 2 };
+  int *ptr[] = { &val[3], &val[1], &val[4], &val[0], &val[2] }; /* in the ascending order */
+  int *vp;
+  int i;
+  bool result = true;
+
+  PTreeInit( &tree );
+  for( i=0; i<5; i++ ){
+    vp = &val[i];
+    PTreeAddHeap( &tree, &vp, PTreeComp, NULL );
+  }
+  for( i=0; i<5; i++ ){
+    if( !( node = PTreeGetHeap( &tree, PTreeComp, NULL ) ) || node->data != ptr[i] ) result = false;
+    free( node );
+  }
+  zAssert( zHeapClass (pointer type), result );
+}
+
 int main(int argc, char *argv[])
 {
   zRandInit();
   assert_heap();
   assert_heapify();
+  assert_heap_empty();
+  assert_heap_alloc_failure();
+  assert_heap_pointer();
   assert_tree_destroy();
   return 0;
 }

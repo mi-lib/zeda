@@ -33,7 +33,7 @@
 
 #define ZEDA_DEF_TREE_CLASS_INIT_PROTOTYPE(node_t)         node_t *node_t##Init(node_t *node)
 #define ZEDA_DEF_TREE_CLASS_DESTROY_PROTOTYPE(node_t)      void node_t##Destroy(node_t *tree)
-#define ZEDA_DEF_TREE_CLASS_ALLOC_PROTOTYPE(node_t,data_t) node_t *node_t##NodeAlloc(const data_t *val)
+#define ZEDA_DEF_TREE_CLASS_ALLOC_PROTOTYPE(node_t,data_t) node_t *node_t##NodeAlloc(data_t const *val)
 
 #define ZEDA_DEF_TREE_CLASS_METHOD_PROTOTYPE(method_export,node_t,data_t) \
 method_export ZEDA_DEF_TREE_CLASS_INIT_PROTOTYPE(node_t); \
@@ -60,6 +60,9 @@ method_export ZEDA_DEF_TREE_CLASS_ALLOC_PROTOTYPE(node_t,data_t);
  * (node_t)GetHeap(), and (node_t)Heapify() are additionally
  * defined by calling ZEDA_DEF_HEAP_CLASS() and ZEDA_DEF_HEAP_CLASS_METHOD() instead
  * of ZEDA_DEF_TREE_CLASS() and ZEDA_DEF_TREE_CLASS_METHOD().
+ * (node_t)AddHeap() returns the null pointer if it fails to allocate memory,
+ * where the heap is unchanged. (node_t)GetHeap() returns the null pointer if
+ * the heap is empty.
  */
 #ifdef __cplusplus
 #define ZEDA_DEF_TREE_CLASS(method_export,node_t,data_t) \
@@ -203,7 +206,9 @@ ZEDA_DEF_HEAP_CLASS_UP_PROTOTYPE( node_t, data_t ){ \
 } \
 \
 ZEDA_DEF_HEAP_CLASS_ADD_PROTOTYPE( node_t, data_t ){ \
-  return node_t##UpHeap( tree, node_t##AddComplete( tree, val ), cmp, util ); \
+  node_t *node; \
+  if( !( node = node_t##AddComplete( tree, val ) ) ) return NULL; \
+  return node_t##UpHeap( tree, node, cmp, util ); \
 } \
 \
 ZEDA_DEF_HEAP_CLASS_DOWN_PROTOTYPE( node_t, data_t ){ \
@@ -219,6 +224,7 @@ ZEDA_DEF_HEAP_CLASS_DOWN_PROTOTYPE( node_t, data_t ){ \
 ZEDA_DEF_HEAP_CLASS_GET_PROTOTYPE( node_t, data_t ){ \
   node_t *ret, *np; \
   uint mask, cid; \
+  if( zTreeIsEmpty( tree ) ) return NULL; \
   _zTreeInitHeapMask( tree, &mask ); \
   for( np=tree->child[0]; np; mask>>=1, np=np->child[cid] ){ \
     cid = mask & tree->size ? 1 : 0; \
