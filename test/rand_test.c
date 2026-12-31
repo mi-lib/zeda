@@ -71,8 +71,27 @@ void assert_rand_init()
   zAssert( zRandInitMT, assert_rand_check_equal( val1, val2, N ) );
 }
 
+/* This has to be called before any other functions that initialize the default generator. */
+void assert_rand_default(void)
+{
+  zRandMT *mt;
+  int val1[N], val2[N];
+  int i;
+
+  mt = zRandMTDefault();
+  zAssert( zRandMTDefault (before initialization), mt != NULL );
+  if( !mt ) return;
+  zRandInitSeed( 1234 );
+  assert_rand_int_gen( 0, 100, val1, N );
+  zRandInitSeed( 1234 );
+  for( i=0; i<N; i++ )
+    val2[i] = zRandMTI( mt, 0, 100 );
+  zAssert( zRandMTDefault, mt == zRandMTDefault() && assert_rand_check_equal( val1, val2, N ) );
+}
+
 int main(int argc, char *argv[])
 {
+  assert_rand_default();
   assert_rand_init();
   return 0;
 }

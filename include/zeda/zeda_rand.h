@@ -74,7 +74,11 @@ __ZEDA_EXPORT double zRandMTN(zRandMT *mt);
 /*! \brief a pseudo-random value in the range of [0,1). */
 __ZEDA_EXPORT double zRandMTNU(zRandMT *mt);
 
-/*! \brief return a pointer to the default random number generator. */
+/*! \brief return a pointer to the default random number generator.
+ *
+ * If the default generator has not been initialized yet, it is initialized
+ * by seeding the current time.
+ */
 __ZEDA_EXPORT zRandMT *zRandMTDefault(void);
 
 #define zRandInitSeed( s )  zRandInitSeedMT( NULL, (s) )

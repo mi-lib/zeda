@@ -1,3 +1,5 @@
+2026.12.31. Added a test of zRandMTDefault before initialization. [test]
+2026.12.31. Debugged zRandMTDefault to initialize the default random number generator if it has not been initialized yet. [zeda_rand]
 2026.12.31. Added tests of heaps in cases of an empty heap, failure of memory allocation, and data of a pointer type. [test]
 2026.12.31. Debugged NodeAlloc to accept a pointer type as data_t. [zeda_tree]
 2026.12.31. Debugged GetHeap to return the null pointer for an empty heap. [zeda_tree]

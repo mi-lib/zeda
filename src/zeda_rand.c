@@ -40,10 +40,7 @@ static ulong _zRandMTVal(zRandMT *mt)
   ulong r;
   int i;
 
-  if( !mt && !( mt = __z_rand_mt ) ){
-    zRandInitMT( NULL );
-    mt = __z_rand_mt;
-  }
+  if( !mt ) mt = zRandMTDefault();
   if( ( i = mt->index ) == 0 ){
     for( ; i<Z_RAND_MT_CYC1; i++ ){
       r = ( mt->x[i]&Z_RAND_MT_MASK ) | ( mt->x[i+1]&~Z_RAND_MT_MASK );
@@ -123,6 +120,10 @@ double zRandMTNU(zRandMT *mt)
 }
 
 /* return a pointer to the default random number generator. */
-zRandMT *zRandMTDefault(void){ return __z_rand_mt; }
+zRandMT *zRandMTDefault(void)
+{
+  if( !__z_rand_mt ) zRandInitMT( NULL );
+  return __z_rand_mt;
+}
 
 #endif /* __KERNEL__ */
