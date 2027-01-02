@@ -1,3 +1,7 @@
+2027.01.02. Added tests of setList of zIndexStruct. [test]
+2027.01.02. Debugged setList of zIndexStruct to accept values of any arithmetic type and to check the number of values. [zeda_index]
+2027.01.02. Removed an unnecessary friend declaration of operator<< from zIndexStruct. [zeda_index]
+2027.01.02. Removed doc/tex. [doc]
 2026.12.31. Added a test of zRandMTDefault before initialization. [test]
 2026.12.31. Debugged zRandMTDefault to initialize the default random number generator if it has not been initialized yet. [zeda_rand]
 2026.12.31. Added tests of heaps in cases of an empty heap, failure of memory allocation, and data of a pointer type. [test]

@@ -28,6 +28,10 @@
  * For frequent accesses to the head, neck (one-cell-before-head)
  * and tail, zIndexHead(), zIndexNeck() and zIndexTail()
  * are available.
+ *
+ * In C++, setList() takes values of any arithmetic type. It returns
+ * the null pointer without changing the array if the number of values
+ * does not match the size of the array.
  */
 #ifdef __cplusplus
 ZEDA_DEF_ARRAY_CLASS( _zIndexStruct, int );
@@ -39,7 +43,7 @@ struct zIndexStruct : public _zIndexStruct {
   ~zIndexStruct(){}
   int &operator[](int pos);
   void assignArray(int _size, int *_buf);
-  zIndex setList(...);
+  template<typename... Args> zIndex setList(Args... args);
   zIndexStruct &operator=(const zIndexStruct &src);
   zIndex clone();
   zIndex zero();
@@ -53,7 +57,6 @@ struct zIndexStruct : public _zIndexStruct {
   int insertVal(int val);
   void sort();
   zIndex shuffle();
-  friend std::ostream &operator<<(std::ostream &stream, const zIndex index);
 };
 #else
 ZEDA_DEF_ARRAY_CLASS( zIndexStruct, int );
@@ -349,12 +352,12 @@ __END_DECLS
 inline zIndexStruct::zIndexStruct(int _size) : _zIndexStruct( _size ) { zIndexOrder( this, 0 ); }
 inline int &zIndexStruct::operator[](int pos){ return zIndexElemNC( this, pos ); }
 inline void zIndexStruct::assignArray(int _size, int *_buf){ zIndexAssignArray( this, _size, _buf ); }
-inline zIndex zIndexStruct::setList(...){
-  va_list args;
-  va_start( args, this );
-  zIndexSetElemVList( this, args );
-  va_end( args );
-  return this;
+template<typename... Args> inline zIndex zIndexStruct::setList(Args... args){
+  if( zIndexSizeNC(this) != (int)sizeof...(args) ){
+    ZRUNERROR( ZEDA_ERR_INDEX_SIZEMISMATCH );
+    return NULL;
+  }
+  return zIndexSetElemList( this, static_cast<int>( args )... );
 }
 inline zIndexStruct &zIndexStruct::operator=(const zIndexStruct &src){ return *zIndexCopy( const_cast<zIndex>(&src), this ); }
 inline zIndex zIndexStruct::clone(){ return zIndexClone( this ); }

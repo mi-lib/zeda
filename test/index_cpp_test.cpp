@@ -17,6 +17,21 @@ void assert_index_copy_clone(void)
   zAssert( C++::zIndex.clone, res2 );
 }
 
+void assert_index_set_list(void)
+{
+  zIndexStruct index( 3 );
+
+  bool res1 = index.setList( 3, 1, 2 ) == &index && index[0] == 3 && index[1] == 1 && index[2] == 2;
+  bool res2 = index.setList( 1L, 2.0, (short)4 ) == &index && index[0] == 1 && index[1] == 2 && index[2] == 4;
+  zEchoOff();
+  bool res3 = !index.setList( 7, 8 ) && !index.setList( 7, 8, 9, 10 );
+  zEchoOn();
+  res3 = res3 && index[0] == 1 && index[1] == 2 && index[2] == 4;
+  zAssert( C++::zIndex.setList, res1 );
+  zAssert( C++::zIndex.setList (non-integer values), res2 );
+  zAssert( C++::zIndex.setList (size mismatch), res3 );
+}
+
 void assert_index_swap(void)
 {
   zIndex index     = new zIndexStruct( 10 );
@@ -148,6 +163,7 @@ int main(void)
 {
   zRandInit();
   assert_index_copy_clone();
+  assert_index_set_list();
   assert_index_swap();
   assert_index_move();
   assert_index_remove();
